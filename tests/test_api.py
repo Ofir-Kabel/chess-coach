@@ -29,6 +29,10 @@ def test_game_moves(client) -> None:
     assert data["moves"][-1]["san"] == "Qxf7#"
 
 
+def test_api_responses_are_not_cached(client) -> None:
+    assert client.get("/api/games").headers["cache-control"] == "no-store"
+
+
 def test_missing_game_404(client) -> None:
     assert client.get("/api/games/nope/moves").status_code == 404
 

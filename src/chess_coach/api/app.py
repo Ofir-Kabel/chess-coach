@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,6 +17,15 @@ from ..config import settings
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 app = FastAPI(title="chess-coach", version=__version__)
+
+
+@app.middleware("http")
+async def no_cache_api(request: Request, call_next):
+    """API data changes as analyses finish; never let the browser reuse an old response."""
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @lru_cache

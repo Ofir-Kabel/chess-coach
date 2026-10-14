@@ -209,7 +209,7 @@ async function renderProfile() {
       )
       .join("");
     view.innerHTML = `<div class="page">${header}
-      <div class="grid">${tiles}</div>
+      <div class="grid tiles">${tiles}</div>
       <div class="grid">
         <div class="stat"><div class="k">Accuracy per game (analyzed games)</div><div class="chart" id="chart-acc"></div></div>
         <div class="stat"><div class="k">Rating over time (${esc(p.rating.time_class || "")})</div><div class="chart" id="chart-rating"></div></div>
@@ -244,7 +244,7 @@ function lineChart(el, data, { y, yMin, yMax, tip, href }) {
     el.innerHTML = `<div class="muted" style="padding:30px 0">Not enough data yet.</div>`;
     return;
   }
-  const W = 560, H = 180, L = 34, R = 8, T = 10, B = 18;
+  const W = 560, H = 190, L = 34, R = 8, T = 10, B = 24;
   const ys = data.map(y);
   const lo = yMin ?? Math.floor((Math.min(...ys) - 10) / 10) * 10;
   const hi = yMax ?? Math.ceil((Math.max(...ys) + 10) / 10) * 10;
@@ -254,6 +254,8 @@ function lineChart(el, data, { y, yMin, yMax, tip, href }) {
   const path = data.map((d, i) => `${i ? "L" : "M"}${px(i).toFixed(1)},${py(y(d)).toFixed(1)}`).join("");
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="line-chart" role="img">
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${py(t)}" y2="${py(t)}" class="grid-line"/><text x="${L - 6}" y="${py(t) + 4}" class="axis" text-anchor="end">${Math.round(t)}</text>`).join("")}
+      <text x="${L}" y="${H - 6}" class="axis">${fmtDate(data[0].end_time)}</text>
+      <text x="${W - R}" y="${H - 6}" class="axis" text-anchor="end">${fmtDate(data[data.length - 1].end_time)}</text>
       <path d="${path}" class="series"/>
       <line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/>
       <circle class="dot-hover" r="5" visibility="hidden"/>

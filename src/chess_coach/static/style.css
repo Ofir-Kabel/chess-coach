@@ -218,6 +218,7 @@ cg-board square.king-blocked { background: repeating-linear-gradient(45deg, rgba
 
 /* profile */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.grid.tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .stat { background: var(--panel); border-radius: 8px; padding: 14px 16px; }
 .stat .k { color: var(--muted); font-size: 13px; }
 .stat .v { font-size: 26px; font-weight: 800; }
