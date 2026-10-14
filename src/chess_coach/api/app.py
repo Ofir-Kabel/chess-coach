@@ -3,12 +3,17 @@
 import sqlite3
 import time
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, chesscom, db
+from .. import __version__, chesscom, db, pgn
 from ..config import settings
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 app = FastAPI(title="chess-coach", version=__version__)
 
@@ -46,3 +51,17 @@ def game(uuid: str, conn: Conn) -> dict:
     if row is None:
         raise HTTPException(404, f"Game {uuid} not found")
     return row
+
+
+@app.get("/api/games/{uuid}/moves")
+def game_moves(uuid: str, conn: Conn) -> dict:
+    row = game(uuid, conn)
+    return {"game": {k: v for k, v in row.items() if k != "pgn"}, **pgn.moves(row["pgn"])}
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
