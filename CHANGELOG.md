@@ -8,6 +8,7 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `start.bat` launcher (starts the server if needed and opens the browser) and an app icon for a desktop shortcut.
 - Sync finished games from the chess.com public API into a local SQLite database.
 - API: `POST /api/sync`, `GET /api/games`, `GET /api/games/{uuid}`.
 - Game review screen: green board, move list with clocks, keyboard navigation (←/→/Home/End/F), flip board.
