@@ -30,7 +30,8 @@ class Settings:
         PROJECT_ROOT / "engine" / "stockfish.exe"
     )
     analysis_depth: int = int(os.getenv("ANALYSIS_DEPTH") or "14")
-    engine_threads: int = int(os.getenv("ENGINE_THREADS") or max(1, (os.cpu_count() or 2) - 2))
+    analysis_max_seconds: float = float(os.getenv("ANALYSIS_MAX_SECONDS") or "1.0")
+    engine_threads: int = int(os.getenv("ENGINE_THREADS") or max(1, (os.cpu_count() or 2) // 2))
 
 
 settings = Settings()

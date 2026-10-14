@@ -27,10 +27,12 @@ def terminal_score(board: chess.Board) -> dict:
     return {"cp": 0}
 
 
-def analyse_position(eng: chess.engine.SimpleEngine, board: chess.Board, depth: int) -> dict:
+def analyse_position(
+    eng: chess.engine.SimpleEngine, board: chess.Board, depth: int, max_seconds: float
+) -> dict:
     if board.is_game_over(claim_draw=False):
         return {"score": terminal_score(board), "lines": []}
-    infos = eng.analyse(board, chess.engine.Limit(depth=depth), multipv=MULTIPV)
+    infos = eng.analyse(board, chess.engine.Limit(depth=depth, time=max_seconds), multipv=MULTIPV)
     lines = [
         {"score": score_dict(i["score"]), "pv": [m.uci() for m in i["pv"][:PV_LENGTH]]}
         for i in infos
@@ -45,6 +47,7 @@ def analyse_game(
     eng: chess.engine.SimpleEngine,
     pgn_text: str,
     depth: int,
+    max_seconds: float,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> list[dict]:
     """One entry per position: index 0 is the start, index i is after ply i."""
@@ -52,12 +55,12 @@ def analyse_game(
     board = game.board()
     nodes = list(game.mainline())
     total = len(nodes) + 1
-    out = [analyse_position(eng, board, depth)]
+    out = [analyse_position(eng, board, depth, max_seconds)]
     if on_progress:
         on_progress(1, total)
     for k, node in enumerate(nodes, start=2):
         board.push(node.move)
-        out.append(analyse_position(eng, board, depth))
+        out.append(analyse_position(eng, board, depth, max_seconds))
         if on_progress:
             on_progress(k, total)
     return out

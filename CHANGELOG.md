@@ -16,6 +16,8 @@ Versioning: [Semantic Versioning](https://semver.org/).
 - Deep links to a move: `#/game/<id>/<ply>`.
 - Coach explanations per move in plain English (hanging pieces, missed threats, forks, mates, material, opening principles, time pressure), each with the principle behind it. Claims come only from the engine line.
 - Board highlights: squares around the king (attacked / blocked / safe) and under-protected pieces (toggle with K).
+- Profile page: accuracy and rating trends, accuracy per game phase, errors per game, share of errors under time pressure, recurring weaknesses ranked by cost with practice advice and links to the exact moves, opening scores.
+- Per-position time cap for analysis (`ANALYSIS_MAX_SECONDS`, default 1s); engine uses half the CPU cores by default.
 
 ## [0.1.0] - 2026-10-14
 

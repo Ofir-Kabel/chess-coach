@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, chesscom, db, engine, explain, pgn, review
+from .. import __version__, chesscom, db, engine, explain, pgn, profile, review
 from ..analyzer import Analyzer
 from ..config import settings
 
@@ -33,6 +33,7 @@ def get_analyzer() -> Analyzer:
         get_conn(),
         lambda: engine.open_engine(settings.stockfish_path, settings.engine_threads),
         settings.analysis_depth,
+        settings.analysis_max_seconds,
     )
 
 
@@ -95,6 +96,11 @@ def game_review(uuid: str, conn: Conn, analyzer: Az) -> dict:
 def analyze_recent(conn: Conn, analyzer: Az, n: int = 20) -> dict:
     uuids = db.unanalyzed_uuids(conn, n)
     return {"queued": analyzer.enqueue(uuids), **analyzer.overview()}
+
+
+@app.get("/api/profile")
+def player_profile(conn: Conn, limit: int = 200) -> dict:
+    return profile.build(conn, limit)
 
 
 @app.get("/api/analyze/status")

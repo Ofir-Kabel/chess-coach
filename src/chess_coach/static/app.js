@@ -85,6 +85,7 @@ function route() {
   review = null;
   const m = hash.match(/^#\/game\/([\w-]+)(?:\/(\d+))?/);
   if (m) return openReview(m[1], Number(m[2] || 0)).catch(showError);
+  if (current === "profile") return renderProfile().catch(showError);
   const p = hash.match(/^#\/page\/(\d+)/);
   return renderGames(p ? Number(p[1]) : 0).catch(showError);
 }
@@ -151,6 +152,141 @@ async function renderGames(page) {
       if (!e.target.closest("a")) location.hash = `#/game/${tr.dataset.id}`;
     }),
   );
+}
+
+// ---------- profile ----------
+let profileTimer = null;
+
+async function renderProfile() {
+  clearTimeout(profileTimer);
+  const [p, q] = await Promise.all([api("/api/profile"), api("/api/analyze/status")]);
+  const busy = q.queued + q.running;
+  const queueNote = busy
+    ? `<span class="muted">Analyzing… ${busy} game${busy > 1 ? "s" : ""} left in the queue. This page refreshes itself.</span>`
+    : "";
+  const header = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <h1 style="margin:0">Your Profile</h1>
+      <button class="btn btn-green" id="analyze-more">Analyze 20 more games</button>${queueNote}
+    </div>`;
+  if (!p.games_analyzed) {
+    view.innerHTML = `<div class="page">${header}<div class="card empty">No analyzed games yet. Click <b>Analyze 20 more games</b> (≈1 min per game).</div></div>`;
+  } else {
+    const pg = p.per_game;
+    const tiles = [
+      ["Games analyzed", p.games_analyzed],
+      ["Average accuracy", p.avg_accuracy ?? "—"],
+      ["Blunders per game", pg.blunder],
+      ["Mistakes + misses per game", Math.round((pg.mistake + pg.miss) * 100) / 100],
+      ["Errors made under time pressure", `${p.time_pressure_pct}%`],
+    ]
+      .map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`)
+      .join("");
+    const phases = Object.entries(p.phase_accuracy)
+      .map(
+        ([ph, v]) => `<div class="stat"><div class="k">${ph[0].toUpperCase() + ph.slice(1)} accuracy</div>
+          <div class="v">${v ?? "—"}</div><div class="bar"><div style="width:${v ?? 0}%;background:var(--green)"></div></div></div>`,
+      )
+      .join("");
+    const maxCost = Math.max(1, ...p.weaknesses.map((w) => w.cost));
+    const weak = p.weaknesses
+      .map(
+        (w, i) => `<div class="weak">
+          <h3><span>${i < 3 ? `<span class="rank">#${i + 1}</span>` : ""}${esc(w.name)}</span>
+            <span class="muted" style="font-weight:400;font-size:13px">${w.count}× · in ${w.games_pct}% of games</span></h3>
+          <div class="bar" title="Winning chances lost: ${w.cost} points"><div style="width:${(100 * w.cost) / maxCost}%;background:var(--c-mistake)"></div></div>
+          <p style="margin:8px 0 4px">${esc(w.principle)}</p>
+          <p class="drill"><b>Practice:</b> ${esc(w.drill)}</p>
+          ${w.examples.length ? `<div class="examples">${w.examples
+            .map((e) => `<a href="#/game/${e.uuid}/${e.ply}" title="${esc(e.text)}">${badge(e.cls)} ${esc(e.san)}</a>`)
+            .join("")}</div>` : ""}
+        </div>`,
+      )
+      .join("");
+    const openings = p.openings
+      .map(
+        (o) => `<tr><td>${esc(o.name)}</td><td class="muted">${o.color}</td><td>${o.games}</td>
+          <td><div class="bar" style="width:120px;display:inline-block;vertical-align:middle"><div style="width:${o.score_pct}%;background:var(--green)"></div></div> ${o.score_pct}%</td></tr>`,
+      )
+      .join("");
+    view.innerHTML = `<div class="page">${header}
+      <div class="grid">${tiles}</div>
+      <div class="grid">
+        <div class="stat"><div class="k">Accuracy per game (analyzed games)</div><div class="chart" id="chart-acc"></div></div>
+        <div class="stat"><div class="k">Rating over time (${esc(p.rating.time_class || "")})</div><div class="chart" id="chart-rating"></div></div>
+      </div>
+      <div class="grid">${phases}</div>
+      <h2>What to work on</h2>
+      <p class="muted" style="margin-top:-6px">Ranked by how much winning chance each habit cost you. Click a move to see it on the board.</p>
+      ${weak || '<div class="card empty">No recurring weaknesses yet.</div>'}
+      <h2>Your openings (all games)</h2>
+      <div class="card"><table class="games-table"><thead><tr><th>Opening</th><th>You played</th><th>Games</th><th>Score</th></tr></thead><tbody>${openings}</tbody></table></div>
+    </div>`;
+    lineChart(document.getElementById("chart-acc"), p.trend.filter((g) => g.accuracy != null), {
+      y: (g) => g.accuracy, yMin: 0, yMax: 100,
+      tip: (g) => `${fmtDate(g.end_time)} · vs ${esc(g.opponent)} · ${g.outcome}<br><b>${g.accuracy}</b> accuracy`,
+      href: (g) => `#/game/${g.uuid}`,
+    });
+    lineChart(document.getElementById("chart-rating"), p.rating.points, {
+      y: (d) => d.rating,
+      tip: (d) => `${fmtDate(d.end_time)}<br><b>${d.rating}</b>`,
+    });
+  }
+  document.getElementById("analyze-more").addEventListener("click", async () => {
+    await api("/api/analyze/recent?n=20", { method: "POST" });
+    renderProfile().catch(showError);
+  });
+  if (busy) profileTimer = setTimeout(() => location.hash === "#/profile" && renderProfile().catch(showError), 15000);
+}
+
+// Single-series SVG line chart with a hover crosshair + tooltip.
+function lineChart(el, data, { y, yMin, yMax, tip, href }) {
+  if (data.length < 2) {
+    el.innerHTML = `<div class="muted" style="padding:30px 0">Not enough data yet.</div>`;
+    return;
+  }
+  const W = 560, H = 180, L = 34, R = 8, T = 10, B = 18;
+  const ys = data.map(y);
+  const lo = yMin ?? Math.floor((Math.min(...ys) - 10) / 10) * 10;
+  const hi = yMax ?? Math.ceil((Math.max(...ys) + 10) / 10) * 10;
+  const px = (i) => L + ((W - L - R) * i) / (data.length - 1);
+  const py = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo);
+  const ticks = [lo, (lo + hi) / 2, hi];
+  const path = data.map((d, i) => `${i ? "L" : "M"}${px(i).toFixed(1)},${py(y(d)).toFixed(1)}`).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="line-chart" role="img">
+      ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${py(t)}" y2="${py(t)}" class="grid-line"/><text x="${L - 6}" y="${py(t) + 4}" class="axis" text-anchor="end">${Math.round(t)}</text>`).join("")}
+      <path d="${path}" class="series"/>
+      <line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/>
+      <circle class="dot-hover" r="5" visibility="hidden"/>
+      <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" class="hit"/>
+    </svg><div class="tip" hidden></div>`;
+  const svg = el.querySelector("svg");
+  const cross = svg.querySelector(".cross");
+  const dot = svg.querySelector(".dot-hover");
+  const tipEl = el.querySelector(".tip");
+  let idx = -1;
+  const hit = svg.querySelector(".hit");
+  hit.addEventListener("mousemove", (e) => {
+    const box = svg.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * W;
+    idx = Math.max(0, Math.min(data.length - 1, Math.round(((x - L) / (W - L - R)) * (data.length - 1))));
+    const d = data[idx];
+    cross.setAttribute("x1", px(idx)); cross.setAttribute("x2", px(idx));
+    dot.setAttribute("cx", px(idx)); dot.setAttribute("cy", py(y(d)));
+    cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    tipEl.innerHTML = tip(d);
+    tipEl.hidden = false;
+    const left = (px(idx) / W) * box.width;
+    tipEl.style.left = `${Math.min(left, box.width - 170)}px`;
+    tipEl.style.top = `${(py(y(d)) / H) * box.height - 54}px`;
+  });
+  hit.addEventListener("mouseleave", () => {
+    cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden");
+    tipEl.hidden = true;
+  });
+  if (href) {
+    hit.style.cursor = "pointer";
+    hit.addEventListener("click", () => idx >= 0 && (location.hash = href(data[idx])));
+  }
 }
 
 // ---------- review ----------

@@ -224,7 +224,25 @@ cg-board square.king-blocked { background: repeating-linear-gradient(45deg, rgba
 .weak { background: var(--panel); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
 .weak h3 { margin: 0 0 6px; font-size: 16px; display: flex; justify-content: space-between; }
 .bar { height: 8px; background: #ffffff14; border-radius: 4px; overflow: hidden; }
-.bar > div { height: 100%; }
+.bar > div { height: 100%; border-radius: 4px; }
+.page h2 { font-size: 18px; margin: 24px 0 10px; }
+.rank { background: var(--c-mistake); color: #fff; border-radius: 4px; padding: 0 6px; margin-right: 8px; font-size: 13px; }
+.drill { margin: 4px 0; color: var(--muted); font-size: 14px; }
+.drill b { color: var(--text); }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.examples a { background: #ffffff10; border-radius: 4px; padding: 3px 8px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; }
+.examples a:hover { background: #ffffff22; }
+.chart { position: relative; margin-top: 6px; }
+.line-chart { width: 100%; height: auto; display: block; overflow: visible; }
+.line-chart .grid-line { stroke: #ffffff14; stroke-width: 1; }
+.line-chart .axis { fill: var(--muted); font-size: 11px; }
+.line-chart .series { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; }
+.line-chart .cross { stroke: #ffffff55; stroke-width: 1; }
+.line-chart .dot-hover { fill: var(--green); stroke: var(--panel); stroke-width: 2; }
+.tip {
+  position: absolute; pointer-events: none; background: #111; color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; z-index: 5;
+}
 
 @media (max-width: 1100px) {
   .review { flex-direction: column; align-items: center; }

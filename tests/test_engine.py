@@ -23,7 +23,7 @@ def open_engine():
 def test_analyse_game_returns_one_entry_per_position() -> None:
     eng = open_engine()
     try:
-        positions = engine.analyse_game(eng, raw_game("x")["pgn"], depth=6)
+        positions = engine.analyse_game(eng, raw_game("x")["pgn"], depth=6, max_seconds=1.0)
     finally:
         eng.quit()
     assert len(positions) == 8

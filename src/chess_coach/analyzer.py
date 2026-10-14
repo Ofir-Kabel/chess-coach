@@ -20,10 +20,12 @@ class Analyzer:
         conn: sqlite3.Connection,
         engine_factory: Callable[[], chess.engine.SimpleEngine],
         depth: int,
+        max_seconds: float = 1.0,
     ) -> None:
         self.conn = conn
         self.engine_factory = engine_factory
         self.depth = depth
+        self.max_seconds = max_seconds
         self.queue: queue.Queue[str] = queue.Queue()
         self.status: dict[str, dict] = {}
         self.lock = threading.Lock()
@@ -82,7 +84,9 @@ class Analyzer:
             def progress(done: int, total: int) -> None:
                 st["done"], st["total"] = done, total
 
-            positions = engine.analyse_game(eng, game["pgn"], self.depth, progress)
+            positions = engine.analyse_game(
+                eng, game["pgn"], self.depth, self.max_seconds, progress
+            )
             parsed = pgn.moves(game["pgn"])
             rv = review.build(parsed["start_fen"], parsed["moves"], positions)
             acc = rv["summary"][game["my_color"]]["accuracy"]

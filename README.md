@@ -27,21 +27,34 @@ python -m pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
-Then edit `.env` with real values.
+Then set `CHESSCOM_USERNAME` in `.env` (username only, no password: the chess.com API is public).
+
+### Stockfish
+
+Download the official free build from
+https://github.com/official-stockfish/Stockfish/releases (Windows: `stockfish-windows-x86-64-universal.zip`),
+unzip it, and save the exe as `engine/stockfish.exe` (gitignored).
+Or point `STOCKFISH_PATH` in `.env` at an existing binary.
 
 ## Usage
 
-```bash
-python -m chess_coach
-```
-
-API server (docs at http://127.0.0.1:8000/docs):
-
-```bash
+```powershell
 python -m chess_coach.api
 ```
 
-Bot / automation: set `API_KEY` in `.env`, then use `chess_coach.bot.client.make_client()`.
+Open http://127.0.0.1:8000 and:
+
+1. **Sync games** pulls your finished games from chess.com.
+2. **Review** a game, then **Analyze this game** (about 1 minute at depth 14).
+3. Step through moves with ← / →. Each move shows its classification, the best move (green arrow),
+   a plain-English explanation and the principle behind it.
+   `E` shows the engine's best move in the current position, `K` toggles king-square and
+   hanging-piece highlights, `F` flips the board.
+4. **Profile** ranks your recurring weaknesses, with practice advice and links to the exact moves.
+   Use **Analyze 20 more games** to grow the sample.
+
+Accuracy and win% use the published lichess formulas, so numbers are close to chess.com's
+Game Review but not identical.
 
 ## Development
 
