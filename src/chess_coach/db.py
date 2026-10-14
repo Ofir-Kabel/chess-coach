@@ -1,5 +1,6 @@
 """SQLite storage for games and analysis results."""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -19,6 +20,13 @@ CREATE TABLE IF NOT EXISTS games (
     result_code TEXT,
     outcome TEXT NOT NULL,
     eco_url TEXT
+);
+CREATE TABLE IF NOT EXISTS analysis (
+    uuid TEXT PRIMARY KEY REFERENCES games(uuid),
+    depth INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    my_accuracy REAL,
+    positions TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS archives (
     url TEXT PRIMARY KEY,
@@ -75,11 +83,46 @@ def mark_archive(conn: sqlite3.Connection, url: str, now: int) -> None:
 
 
 def list_games(conn: sqlite3.Connection, limit: int = 100, offset: int = 0) -> list[dict]:
-    cols = ", ".join(c for c in GAME_COLUMNS if c != "pgn")
+    cols = ", ".join(f"g.{c}" for c in GAME_COLUMNS if c != "pgn")
     rows = conn.execute(
-        f"SELECT {cols} FROM games ORDER BY end_time DESC LIMIT ? OFFSET ?", (limit, offset)
+        f"SELECT {cols}, a.my_accuracy AS accuracy FROM games g "
+        "LEFT JOIN analysis a ON a.uuid = g.uuid "
+        "ORDER BY g.end_time DESC LIMIT ? OFFSET ?",
+        (limit, offset),
     )
     return [dict(r) for r in rows]
+
+
+def save_analysis(
+    conn: sqlite3.Connection,
+    uuid: str,
+    depth: int,
+    positions: list[dict],
+    my_accuracy: float | None,
+    now: int,
+) -> None:
+    conn.execute(
+        "INSERT OR REPLACE INTO analysis (uuid, depth, created_at, my_accuracy, positions) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (uuid, depth, now, my_accuracy, json.dumps(positions)),
+    )
+    conn.commit()
+
+
+def get_analysis(conn: sqlite3.Connection, uuid: str) -> dict | None:
+    row = conn.execute("SELECT * FROM analysis WHERE uuid = ?", (uuid,)).fetchone()
+    if row is None:
+        return None
+    return {**dict(row), "positions": json.loads(row["positions"])}
+
+
+def unanalyzed_uuids(conn: sqlite3.Connection, limit: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT g.uuid FROM games g LEFT JOIN analysis a ON a.uuid = g.uuid "
+        "WHERE a.uuid IS NULL ORDER BY g.end_time DESC LIMIT ?",
+        (limit,),
+    )
+    return [r["uuid"] for r in rows]
 
 
 def get_game(conn: sqlite3.Connection, uuid: str) -> dict | None:

@@ -26,6 +26,11 @@ class Settings:
     http_timeout: float = float(os.getenv("HTTP_TIMEOUT", "30"))
     chesscom_username: str = os.getenv("CHESSCOM_USERNAME", "")
     db_path: str = os.getenv("DB_PATH") or str(PROJECT_ROOT / "data" / "chess_coach.db")
+    stockfish_path: str = os.getenv("STOCKFISH_PATH") or str(
+        PROJECT_ROOT / "engine" / "stockfish.exe"
+    )
+    analysis_depth: int = int(os.getenv("ANALYSIS_DEPTH") or "14")
+    engine_threads: int = int(os.getenv("ENGINE_THREADS") or max(1, (os.cpu_count() or 2) - 2))
 
 
 settings = Settings()

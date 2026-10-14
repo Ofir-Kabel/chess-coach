@@ -10,7 +10,8 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, chesscom, db, pgn
+from .. import __version__, chesscom, db, engine, pgn, review
+from ..analyzer import Analyzer
 from ..config import settings
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
@@ -24,6 +25,18 @@ def get_conn() -> sqlite3.Connection:
 
 
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+
+
+@lru_cache
+def get_analyzer() -> Analyzer:
+    return Analyzer(
+        get_conn(),
+        lambda: engine.open_engine(settings.stockfish_path, settings.engine_threads),
+        settings.analysis_depth,
+    )
+
+
+Az = Annotated[Analyzer, Depends(get_analyzer)]
 
 
 @app.get("/health")
@@ -57,6 +70,35 @@ def game(uuid: str, conn: Conn) -> dict:
 def game_moves(uuid: str, conn: Conn) -> dict:
     row = game(uuid, conn)
     return {"game": {k: v for k, v in row.items() if k != "pgn"}, **pgn.moves(row["pgn"])}
+
+
+@app.post("/api/games/{uuid}/analyze")
+def analyze(uuid: str, conn: Conn, analyzer: Az) -> dict:
+    game(uuid, conn)  # 404 if unknown
+    analyzer.enqueue([uuid])
+    return analyzer.get_status(uuid)
+
+
+@app.get("/api/games/{uuid}/review")
+def game_review(uuid: str, conn: Conn, analyzer: Az) -> dict:
+    row = game(uuid, conn)
+    stored = db.get_analysis(conn, uuid)
+    if stored is None:
+        return {"status": analyzer.get_status(uuid) or {"state": "none"}, "review": None}
+    parsed = pgn.moves(row["pgn"])
+    rv = review.build(parsed["start_fen"], parsed["moves"], stored["positions"])
+    return {"status": {"state": "done", "depth": stored["depth"]}, "review": rv}
+
+
+@app.post("/api/analyze/recent")
+def analyze_recent(conn: Conn, analyzer: Az, n: int = 20) -> dict:
+    uuids = db.unanalyzed_uuids(conn, n)
+    return {"queued": analyzer.enqueue(uuids), **analyzer.overview()}
+
+
+@app.get("/api/analyze/status")
+def analyze_status(analyzer: Az) -> dict:
+    return analyzer.overview()
 
 
 @app.get("/")
