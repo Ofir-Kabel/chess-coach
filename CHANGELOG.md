@@ -14,6 +14,8 @@ Versioning: [Semantic Versioning](https://semver.org/).
 - Games list with result, opponent and date.
 - Stockfish analysis in a background queue: eval bar, best-move arrow, move classification (Great/Best/Excellent/Good/Inaccuracy/Mistake/Miss/Blunder), accuracy per game.
 - Deep links to a move: `#/game/<id>/<ply>`.
+- Coach explanations per move in plain English (hanging pieces, missed threats, forks, mates, material, opening principles, time pressure), each with the principle behind it. Claims come only from the engine line.
+- Board highlights: squares around the king (attacked / blocked / safe) and under-protected pieces (toggle with K).
 
 ## [0.1.0] - 2026-10-14
 

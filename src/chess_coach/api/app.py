@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, chesscom, db, engine, pgn, review
+from .. import __version__, chesscom, db, engine, explain, pgn, review
 from ..analyzer import Analyzer
 from ..config import settings
 
@@ -87,6 +87,7 @@ def game_review(uuid: str, conn: Conn, analyzer: Az) -> dict:
         return {"status": analyzer.get_status(uuid) or {"state": "none"}, "review": None}
     parsed = pgn.moves(row["pgn"])
     rv = review.build(parsed["start_fen"], parsed["moves"], stored["positions"])
+    explain.annotate(rv, row["my_color"], explain.start_clock(row["time_control"]))
     return {"status": {"state": "done", "depth": stored["depth"]}, "review": rv}
 
 

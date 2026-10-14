@@ -120,6 +120,10 @@ def build(start_fen: str, moves: list[dict], positions: list[dict]) -> dict:
                     {"score": ln["score"], "pv_san": pv_san(fen_before, ln["pv"]), "pv": ln["pv"]}
                     for ln in lines
                 ],
+                # engine's best continuation for the opponent after the move actually played
+                "reply_pv": after["lines"][0]["pv"] if after["lines"] else [],
+                "fen_after": m["fen"],
+                "clock": m["clock"],
             }
         )
     summary = {}

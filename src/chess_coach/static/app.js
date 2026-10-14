@@ -162,6 +162,7 @@ class Review {
     this.rv = reviewResp.review; // null until the game has been analysed
     this.status = reviewResp.status;
     this.showEngine = false;
+    this.showMarks = true;
     this.game = data.game;
     this.moves = data.moves;
     this.ply = 0; // 0 = start position
@@ -205,6 +206,7 @@ class Review {
           <button class="btn" data-nav="last" title="End (End)">⏭</button>
           <button class="btn" data-nav="flip" title="Flip board (F)">⇅</button>
           <button class="btn" data-nav="engine" title="Show engine's best move in this position (E)">💡</button>
+          <button class="btn btn-green" data-nav="marks" title="King squares and hanging pieces (K)">♚</button>
           <a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener" title="Open on chess.com">↗</a>
         </div>
       </aside>
@@ -315,6 +317,14 @@ class Review {
     const shapes = [];
     const custom = new Map();
     const r = this.rv && this.ply > 0 ? this.rv.moves[this.ply - 1] : null;
+    const marks = r ? r.explain.marks : this.rv && this.rv.start_marks;
+    if (marks && this.showMarks) {
+      const add = (sq, cls) => custom.set(sq, custom.has(sq) ? `${custom.get(sq)} ${cls}` : cls);
+      marks.hanging.forEach((sq) => add(sq, "hanging"));
+      marks.king.danger.forEach((sq) => add(sq, "king-danger"));
+      marks.king.blocked.forEach((sq) => add(sq, "king-blocked"));
+      marks.king.escape.forEach((sq) => add(sq, "king-escape"));
+    }
     if (r) {
       shapes.push({ orig: r.uci.slice(2, 4), customSvg: { html: badgeSvg(r.cls), center: "orig" } });
       if (r.best_uci && r.uci !== r.best_uci && !GOOD.has(r.cls)) {
@@ -338,20 +348,35 @@ class Review {
     if (this.ply === 0) return this.renderSummary(el);
     const r = this.rv.moves[this.ply - 1];
     const who = r.color === this.game.my_color ? "You" : esc(this.game.opponent);
+    const ex = r.explain;
+    const reasons = ex.reasons.length ? `<ul>${ex.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
     let best = "";
     if (r.best_uci && r.uci !== r.best_uci) {
-      const line = r.lines[0];
-      best = `<div class="best">Best was <b>${esc(r.best_san)}</b> (${fmtScore(line.score)}): ${esc(line.pv_san.slice(0, 5).join(" "))}</div>`;
+      best = `<div class="best"><b>Best: ${esc(r.best_san)}</b> (${fmtScore(r.lines[0].score)}). ${esc(ex.best_reason || "")}</div>`;
     }
+    const principle = ex.principle
+      ? `<div class="principle"><b>Principle: ${esc(ex.principle.name)}.</b> ${esc(ex.principle.text)}</div>`
+      : "";
+    const k = ex.marks.king;
+    const legend =
+      this.showMarks && (k.danger.length || ex.marks.hanging.length)
+        ? `<div class="legend">
+            ${k.danger.length ? `<span><i class="sw king-danger"></i>attacked next to the king</span>` : ""}
+            ${k.blocked.length ? `<span><i class="sw king-blocked"></i>own piece blocks the king</span>` : ""}
+            ${k.escape.length ? `<span><i class="sw king-escape"></i>safe king square</span>` : ""}
+            ${ex.marks.hanging.length ? `<span><i class="sw hanging"></i>piece under-protected</span>` : ""}
+          </div>`
+        : "";
     el.innerHTML = `<div class="coach">
       <div class="coach-avatar">♞</div>
       <div class="bubble">
         <div class="title">${badge(r.cls)} ${who}: ${esc(r.san)} is ${LABEL[r.cls]}</div>
-        <div class="muted" style="color:#666">Eval ${fmtScore(r.eval_before)} → ${fmtScore(r.eval_after)}</div>
+        <div class="muted" style="color:#666">Eval ${fmtScore(r.eval_before)} → ${fmtScore(r.eval_after)} · ${esc(ex.phase)}</div>
+        ${reasons}
         ${best}
-        <div id="explain"></div>
+        ${principle}
       </div>
-    </div>`;
+    </div>${legend}`;
   }
 
   renderSummary(el) {
@@ -419,11 +444,15 @@ class Review {
       this.showEngine = !this.showEngine;
       document.querySelector('[data-nav="engine"]').classList.toggle("btn-green", this.showEngine);
       this.renderShapes();
+    } else if (what === "marks") {
+      this.showMarks = !this.showMarks;
+      document.querySelector('[data-nav="marks"]').classList.toggle("btn-green", this.showMarks);
+      this.renderShapes();
     }
   }
 
   onKey(e) {
-    const map = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last", ArrowUp: "first", ArrowDown: "last", f: "flip", e: "engine" };
+    const map = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last", ArrowUp: "first", ArrowDown: "last", f: "flip", e: "engine", k: "marks" };
     if (map[e.key]) {
       e.preventDefault();
       this.nav(map[e.key]);
