@@ -48,8 +48,12 @@ Open http://127.0.0.1:8000 and:
 2. **Review** a game, then **Analyze this game** (about 1 minute at depth 14).
 3. Step through moves with ← / →. Each move shows its classification, the best move (green arrow),
    a plain-English explanation and the principle behind it.
-   `E` shows the engine's best move in the current position, `K` toggles king-square and
-   hanging-piece highlights, `F` flips the board.
+   The best move is always marked and explained, and your least active piece is highlighted with
+   better squares for it. `E` shows the best move in the current position, `K` toggles the
+   highlights (king squares, hanging pieces, least active piece), `F` flips the board.
+   `X` (or the pawn button) starts **explore mode**: drag pieces to play your own moves from the
+   current position and see how they compare with the best move and where they lead
+   (`Esc` returns to the game).
 4. **Profile** ranks your recurring weaknesses, with practice advice and links to the exact moves.
    Use **Analyze 20 more games** to grow the sample.
 

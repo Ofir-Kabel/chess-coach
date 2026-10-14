@@ -39,3 +39,19 @@ def test_missing_game_404(client) -> None:
 
 def test_index_served(client) -> None:
     assert "Chess Coach" in client.get("/").text
+
+
+def test_explore_legal_endpoint(client) -> None:
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    assert sorted(client.get("/api/explore/legal", params={"fen": fen}).json()["dests"]["e2"]) == [
+        "e3",
+        "e4",
+    ]
+    assert client.get("/api/explore/legal", params={"fen": "nonsense"}).status_code == 400
+
+
+def test_explore_move_rejects_illegal_moves(client) -> None:
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    response = client.post("/api/explore/move", json={"fen": fen, "uci": "e2e5"})
+    assert response.status_code == 400
+    assert "Illegal move e2e5" in response.json()["detail"]

@@ -132,6 +132,34 @@ cg-board square.king-escape { box-shadow: inset 0 0 0 3px rgba(129, 182, 76, 0.9
 cg-board square.hanging { box-shadow: inset 0 0 0 4px rgba(250, 65, 45, 0.85); }
 cg-board square.king-blocked { background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 12px); }
 
+cg-board square.weak-piece { background: rgba(255, 164, 89, 0.3); box-shadow: inset 0 0 0 4px rgba(255, 164, 89, 0.95); }
+cg-board square.selected { background-color: rgba(20, 85, 30, 0.5); }
+cg-board square.move-dest { background: radial-gradient(rgba(20, 85, 30, 0.5) 22%, transparent 24%); }
+cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.35); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 85, 30, 0.5) 80%); }
+#board.exploring { outline: 3px solid var(--green); }
+.sw.weak-piece { box-shadow: inset 0 0 0 2px rgba(255, 164, 89, 1); }
+
+#coach { flex: none; max-height: 52%; overflow: auto; }
+.explore-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px;
+  background: var(--panel-2); border-bottom: 1px solid var(--line);
+}
+.explore-bar .btn { padding: 5px 10px; font-size: 13px; }
+.explore-bar .grow { flex: 1; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; background: #ffffff14;
+  border-radius: 4px; padding: 1px 6px; font-weight: 600; font-size: 13px;
+}
+.chip .badge { width: 14px; height: 14px; font-size: 8px; }
+.tip-weak {
+  margin-top: 8px; padding: 6px 8px; background: #fff3e6; border-left: 3px solid var(--c-mistake);
+  border-radius: 4px; font-size: 13px;
+}
+.leads { margin-top: 6px; color: #444; font-size: 13px; }
+.best.now { border-top: 1px dashed #ccc; padding-top: 6px; }
+.err { color: var(--c-blunder); padding: 6px 16px; }
+
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 14px; height: 14px; border-radius: 2px; display: inline-block; background: var(--sq-light); }

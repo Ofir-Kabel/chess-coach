@@ -2,6 +2,7 @@
 
 import sqlite3
 import time
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
@@ -9,14 +10,24 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from .. import __version__, chesscom, db, engine, explain, pgn, profile, review
+from .. import __version__, chesscom, db, engine, explain, explore, pgn, profile, review
 from ..analyzer import Analyzer
 from ..config import settings
+from ..explore import Explorer
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
-app = FastAPI(title="chess-coach", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    if get_explorer.cache_info().currsize:  # only if exploration was used
+        get_explorer().close()
+
+
+app = FastAPI(title="chess-coach", version=__version__, lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -47,6 +58,26 @@ def get_analyzer() -> Analyzer:
 
 
 Az = Annotated[Analyzer, Depends(get_analyzer)]
+
+
+@lru_cache
+def get_explorer() -> Explorer:
+    return Explorer(
+        lambda: engine.open_engine(settings.stockfish_path, 2),
+        settings.analysis_depth,
+        settings.analysis_max_seconds * 2,
+    )
+
+
+Ex = Annotated[Explorer, Depends(get_explorer)]
+
+
+class ExploreMove(BaseModel):
+    fen: str
+    uci: str
+    my_color: str = "white"
+    ply: int = 1
+    prev_cls: str | None = None
 
 
 @app.get("/health")
@@ -105,6 +136,22 @@ def game_review(uuid: str, conn: Conn, analyzer: Az) -> dict:
 def analyze_recent(conn: Conn, analyzer: Az, n: int = 20) -> dict:
     uuids = db.unanalyzed_uuids(conn, n)
     return {"queued": analyzer.enqueue(uuids), **analyzer.overview()}
+
+
+@app.get("/api/explore/legal")
+def explore_legal(fen: str) -> dict:
+    try:
+        return {"dests": explore.legal_dests(fen)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/explore/move")
+def explore_move(body: ExploreMove, explorer: Ex) -> dict:
+    try:
+        return explorer.play(body.fen, body.uci, body.my_color, body.ply, body.prev_cls)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/api/profile")

@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
@@ -7,6 +7,15 @@ Versioning: [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+
+- Explore mode: drag pieces to try your own move from any position; the engine rates it, shows the best move, and where the line leads (`POST /api/explore/move`, `GET /api/explore/legal`).
+- The best move is marked and explained for every move, with concrete reasons (what it attacks, protects, opens, develops).
+- "Your least active piece" tip: names the piece, why it is passive, and safer squares where it would control more.
+- Opponent replies are explained in their own terms ("Rf7 attacks the bishop on e7, which is undefended") instead of a generic sentence.
+
+### Fixed
+
+- A passive rook is no longer described as "not developed".
 
 - `start.bat` launcher (starts the server if needed and opens the browser) and an app icon for a desktop shortcut.
 - Sync finished games from the chess.com public API into a local SQLite database.

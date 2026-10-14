@@ -301,6 +301,7 @@ class Review {
     this.status = reviewResp.status;
     this.showEngine = false;
     this.showMarks = true;
+    this.explore = null; // {stack, baseDests, busy, error} while trying your own moves
     this.game = data.game;
     this.moves = data.moves;
     this.ply = 0; // 0 = start position
@@ -344,7 +345,8 @@ class Review {
           <button class="btn" data-nav="last" title="End (End)">⏭</button>
           <button class="btn" data-nav="flip" title="Flip board (F)">⇅</button>
           <button class="btn" data-nav="engine" title="Show engine's best move in this position (E)">💡</button>
-          <button class="btn btn-green" data-nav="marks" title="King squares and hanging pieces (K)">♚</button>
+          <button class="btn btn-green" data-nav="marks" title="King squares, hanging pieces and your least active piece (K)">♚</button>
+          <button class="btn" data-nav="explore" title="Try a different move: drag the pieces (X)">♟</button>
           <a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener" title="Open on chess.com">↗</a>
         </div>
       </aside>
@@ -379,7 +381,10 @@ class Review {
     }
     const el = document.getElementById("moves");
     el.innerHTML = html;
-    el.querySelectorAll(".mv").forEach((d) => d.addEventListener("click", () => this.goto(Number(d.dataset.ply))));
+    el.querySelectorAll(".mv").forEach((d) => d.addEventListener("click", () => {
+        if (this.explore) this.exitExplore();
+        this.goto(Number(d.dataset.ply));
+      }));
   }
 
   // clock shown for each side = their clock after their latest move at this ply
@@ -430,6 +435,7 @@ class Review {
 
   // engine score of the position currently on the board (white POV)
   scoreNow() {
+    if (this.explore && this.explore.stack.length) return this.explore.stack.at(-1).rec.eval_after;
     if (!this.rv) return null;
     return this.ply === 0 ? this.rv.start_score : this.rv.moves[this.ply - 1].eval_after;
   }
@@ -454,7 +460,7 @@ class Review {
   renderShapes() {
     const shapes = [];
     const custom = new Map();
-    const r = this.rv && this.ply > 0 ? this.rv.moves[this.ply - 1] : null;
+    const r = this.shownRec();
     const marks = r ? r.explain.marks : this.rv && this.rv.start_marks;
     if (marks && this.showMarks) {
       const add = (sq, cls) => custom.set(sq, custom.has(sq) ? `${custom.get(sq)} ${cls}` : cls);
@@ -462,12 +468,22 @@ class Review {
       marks.king.danger.forEach((sq) => add(sq, "king-danger"));
       marks.king.blocked.forEach((sq) => add(sq, "king-blocked"));
       marks.king.escape.forEach((sq) => add(sq, "king-escape"));
+      if (marks.weak) add(marks.weak, "weak-piece");
     }
     if (r) {
       shapes.push({ orig: r.uci.slice(2, 4), customSvg: { html: badgeSvg(r.cls), center: "orig" } });
-      if (r.best_uci && r.uci !== r.best_uci && !GOOD.has(r.cls)) {
+      // the best move is always marked (green) when it differs from the move played
+      if (r.best_uci && r.uci !== r.best_uci) {
         shapes.push({ orig: r.best_uci.slice(0, 2), dest: r.best_uci.slice(2, 4), brush: "green" });
       }
+      // where the engine expects the opponent to go next after an explored move (red)
+      const top = this.explore && this.explore.stack.at(-1);
+      if (top && !top.over && r.reply_pv[0]) {
+        shapes.push({ orig: r.reply_pv[0].slice(0, 2), dest: r.reply_pv[0].slice(2, 4), brush: "red" });
+      }
+      // a better square for your least active piece (yellow)
+      const wp = this.showMarks && r.explain.weak_piece;
+      if (wp && wp.ideas.length) shapes.push({ orig: wp.square, dest: wp.ideas[0].to, brush: "yellow" });
     }
     if (this.showEngine && this.rv) {
       const next = this.rv.moves[this.ply]; // lines of the current position live on the next move
@@ -480,41 +496,245 @@ class Review {
     this.cg.set({ drawable: { autoShapes: shapes }, highlight: { lastMove: true, check: true, custom } });
   }
 
-  renderCoach() {
-    const el = document.getElementById("coach");
-    if (!this.rv) return this.renderAnalyzePrompt(el);
-    if (this.ply === 0) return this.renderSummary(el);
-    const r = this.rv.moves[this.ply - 1];
-    const who = r.color === this.game.my_color ? "You" : esc(this.game.opponent);
+  // the move record whose feedback is on screen: the last explored move, or the game move
+  shownRec() {
+    if (this.explore && this.explore.stack.length) return this.explore.stack.at(-1).rec;
+    return this.rv && this.ply > 0 ? this.rv.moves[this.ply - 1] : null;
+  }
+
+  legendHtml(marks) {
+    if (!this.showMarks || !marks) return "";
+    const k = marks.king;
+    const items = [
+      k.danger.length && `<span><i class="sw king-danger"></i>attacked next to the king</span>`,
+      k.blocked.length && `<span><i class="sw king-blocked"></i>own piece blocks the king</span>`,
+      k.escape.length && `<span><i class="sw king-escape"></i>safe king square</span>`,
+      marks.hanging.length && `<span><i class="sw hanging"></i>piece under-protected</span>`,
+      marks.weak && `<span><i class="sw weak-piece"></i>your least active piece</span>`,
+    ].filter(Boolean);
+    return items.length ? `<div class="legend">${items.join("")}</div>` : "";
+  }
+
+  // the coach bubble for one move (used for game moves and for explored moves)
+  moveCard(r) {
     const ex = r.explain;
-    const reasons = ex.reasons.length ? `<ul>${ex.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+    const mine = r.color === this.game.my_color;
+    const who = mine ? "You" : esc(this.game.opponent);
+    const list = (a) => (a.length ? `<ul>${a.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
+    const wb = ex.why_best;
     let best = "";
-    if (r.best_uci && r.uci !== r.best_uci) {
-      best = `<div class="best"><b>Best: ${esc(r.best_san)}</b> (${fmtScore(r.lines[0].score)}). ${esc(ex.best_reason || "")}</div>`;
+    if (wb && wb.same_as_played) {
+      best = `<div class="best"><b>★ ${who} found the best move.</b> Why it is the best here:${list(wb.reasons)}</div>`;
+    } else if (wb) {
+      best = `<div class="best"><b>★ Best here: ${esc(wb.san)}</b> (${fmtScore(r.lines[0].score)}). Why:${list(wb.reasons)}</div>`;
     }
+    const wp = ex.weak_piece;
+    const squares = (n) => `${n} square${n === 1 ? "" : "s"}`;
+    const weak = wp
+      ? `<div class="tip-weak"><b>Your least active piece:</b> the ${esc(wp.piece)} on ${wp.square}
+          (controls ${squares(wp.mobility)}: ${esc(wp.why)}).${
+            wp.ideas.length
+              ? ` It would do more on ${wp.ideas.map((i) => `${i.to} (${squares(i.mobility)})`).join(" or ")}.`
+              : ""
+          }</div>`
+      : "";
+    const leads =
+      r.reply_san && r.reply_san.length && (this.explore || !GOOD.has(r.cls))
+        ? `<div class="leads">After ${esc(r.san)} the engine expects: <b>${esc(r.reply_san.slice(0, 6).join(" "))}</b></div>`
+        : "";
     const principle = ex.principle
       ? `<div class="principle"><b>Principle: ${esc(ex.principle.name)}.</b> ${esc(ex.principle.text)}</div>`
       : "";
-    const k = ex.marks.king;
-    const legend =
-      this.showMarks && (k.danger.length || ex.marks.hanging.length)
-        ? `<div class="legend">
-            ${k.danger.length ? `<span><i class="sw king-danger"></i>attacked next to the king</span>` : ""}
-            ${k.blocked.length ? `<span><i class="sw king-blocked"></i>own piece blocks the king</span>` : ""}
-            ${k.escape.length ? `<span><i class="sw king-escape"></i>safe king square</span>` : ""}
-            ${ex.marks.hanging.length ? `<span><i class="sw hanging"></i>piece under-protected</span>` : ""}
-          </div>`
-        : "";
-    el.innerHTML = `<div class="coach">
+    return `<div class="coach">
       <div class="coach-avatar">♞</div>
       <div class="bubble">
         <div class="title">${badge(r.cls)} ${who}: ${esc(r.san)} is ${LABEL[r.cls]}</div>
         <div class="muted" style="color:#666">Eval ${fmtScore(r.eval_before)} → ${fmtScore(r.eval_after)} · ${esc(ex.phase)}</div>
-        ${reasons}
+        ${list(ex.reasons)}
+        ${leads}
         ${best}
+        ${weak}
         ${principle}
       </div>
-    </div>${legend}`;
+    </div>${this.legendHtml(ex.marks)}`;
+  }
+
+  renderCoach() {
+    const el = document.getElementById("coach");
+    if (this.explore) return this.renderExplore(el);
+    if (!this.rv) return this.renderAnalyzePrompt(el);
+    if (this.ply === 0) return this.renderSummary(el);
+    el.innerHTML = this.moveCard(this.rv.moves[this.ply - 1]);
+    // "best move in the position now" for the side to move (E)
+    if (this.showEngine) {
+      const next = this.rv.moves[this.ply];
+      if (next && next.explain.why_best) {
+        const wb = next.explain.why_best;
+        el.querySelector(".bubble").insertAdjacentHTML(
+          "beforeend",
+          `<div class="best now"><b>Best now for ${next.color === this.game.my_color ? "you" : esc(this.game.opponent)}: ${esc(wb.san)}</b>
+            <ul>${wb.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`,
+        );
+      }
+    }
+  }
+
+  // ---- explore: play your own moves from the current position ----
+  baseFen() {
+    return this.ply > 0 ? this.moves[this.ply - 1].fen : this.data.start_fen;
+  }
+
+  exploreFen() {
+    const s = this.explore.stack;
+    return s.length ? s[s.length - 1].fen : this.baseFen();
+  }
+
+  async enterExplore() {
+    if (this.explore) return;
+    clearTimeout(this.pollTimer);
+    this.explore = { stack: [], baseDests: {}, busy: true, error: null };
+    document.querySelector('[data-nav="explore"]').classList.add("btn-green");
+    document.getElementById("board").classList.add("exploring");
+    this.renderCoach();
+    try {
+      this.explore.baseDests = (await api(`/api/explore/legal?fen=${encodeURIComponent(this.baseFen())}`)).dests;
+    } catch (err) {
+      this.explore.error = err.message;
+    }
+    this.explore.busy = false;
+    this.syncExplore();
+  }
+
+  exitExplore() {
+    this.explore = null;
+    document.querySelector('[data-nav="explore"]').classList.remove("btn-green");
+    document.getElementById("board").classList.remove("exploring");
+    this.cg.set({
+      movable: { color: undefined, dests: undefined },
+      draggable: { enabled: false },
+      selectable: { enabled: false },
+    });
+    this.goto(this.ply);
+  }
+
+  // board, eval bar, arrows and panel follow the explore stack
+  syncExplore() {
+    const ex = this.explore;
+    const top = ex.stack.at(-1);
+    const fen = this.exploreFen();
+    const turn = fen.split(" ")[1] === "w" ? "white" : "black";
+    const m = this.moves[this.ply - 1];
+    const lastMove = top ? [top.rec.uci.slice(0, 2), top.rec.uci.slice(2, 4)] : m ? [m.from, m.to] : undefined;
+    const inCheck = top ? top.check : m && m.check;
+    const dests = top ? top.dests : ex.baseDests;
+    this.cg.set({
+      fen,
+      lastMove,
+      turnColor: turn,
+      check: inCheck ? turn : false,
+      movable: {
+        free: false,
+        color: ex.busy || (top && top.over) ? undefined : turn,
+        dests: new Map(Object.entries(dests)),
+        showDests: true,
+        events: { after: (orig, dest) => this.onExploreMove(orig, dest) },
+      },
+      draggable: { enabled: true },
+      selectable: { enabled: true },
+    });
+    this.renderEval();
+    this.renderShapes();
+    this.renderCoach();
+  }
+
+  async onExploreMove(orig, dest) {
+    if (!this.explore || this.explore.busy) return;
+    const piece = this.cg.state.pieces.get(dest);
+    const lastRank = dest[1] === "8" || dest[1] === "1";
+    const promotion = piece && piece.role === "pawn" && lastRank ? "q" : ""; // always queens
+    await this.playExplore(orig + dest + promotion);
+  }
+
+  async playExplore(uci) {
+    const ex = this.explore;
+    ex.busy = true;
+    ex.error = null;
+    this.cg.set({ movable: { color: undefined } });
+    this.renderCoach();
+    const top = ex.stack.at(-1);
+    const prev = top ? top.rec : this.rv && this.ply > 0 ? this.rv.moves[this.ply - 1] : null;
+    try {
+      const res = await api("/api/explore/move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fen: this.exploreFen(),
+          uci,
+          my_color: this.game.my_color,
+          ply: this.ply + ex.stack.length + 1,
+          prev_cls: prev ? prev.cls : null,
+        }),
+      });
+      if (this.explore !== ex) return; // left explore mode while waiting
+      ex.stack.push({ fen: res.fen, rec: res.move, dests: res.dests, over: res.over, check: res.check });
+    } catch (err) {
+      ex.error = err.message;
+    }
+    ex.busy = false;
+    if (this.explore === ex) this.syncExplore();
+  }
+
+  exploreUndo() {
+    const ex = this.explore;
+    if (!ex || ex.busy || !ex.stack.length) return;
+    ex.stack.pop();
+    ex.error = null;
+    this.syncExplore();
+  }
+
+  // the engine's move in the position on the board (its expected reply, or the best move at the start)
+  engineMove() {
+    const top = this.explore.stack.at(-1);
+    if (top) return top.over ? null : top.rec.reply_pv[0] || null;
+    const next = this.rv && this.rv.moves[this.ply];
+    return next ? next.best_uci : null;
+  }
+
+  renderExplore(el) {
+    const ex = this.explore;
+    const top = ex.stack.at(-1);
+    const chips = ex.stack
+      .map((s) => `<span class="chip">${badge(s.rec.cls)}${esc(s.rec.san)}</span>`)
+      .join("");
+    const turn = this.exploreFen().split(" ")[1] === "w" ? "White" : "Black";
+    let body;
+    if (ex.busy) {
+      body = `<div class="coach"><div class="coach-avatar">♞</div><div class="bubble"><div class="title">Analyzing…</div>
+        <div class="progress"><div style="width:60%"></div></div></div></div>`;
+    } else if (top) {
+      const over = top.over === "checkmate" ? "Checkmate!" : top.over ? "The game is drawn." : "";
+      body = this.moveCard(top.rec) + (over ? `<div class="legend"><b>${over}</b></div>` : "");
+    } else {
+      body = `<div class="coach"><div class="coach-avatar">♞</div><div class="bubble">
+        <div class="title">Try a different move</div>
+        <p style="margin:6px 0 0">Drag a piece (or click it, then a square) to play <b>${turn}</b>'s move from this position.
+        You'll see how it compares with the best move and where it leads. You can play both sides.</p></div></div>`;
+    }
+    const err = ex.error ? `<div class="err">${esc(ex.error)}</div>` : "";
+    const canEngine = !ex.busy && this.engineMove();
+    el.innerHTML = `<div class="explore-bar">
+        <b>Exploring</b>${chips}
+        <span class="grow"></span>
+        <button class="btn" id="ex-undo" ${ex.busy || !ex.stack.length ? "disabled" : ""} title="Take back (←)">↶ Undo</button>
+        <button class="btn" id="ex-engine" ${canEngine ? "" : "disabled"} title="Play the engine's move">🤖 Engine move</button>
+        <button class="btn btn-green" id="ex-exit" title="Back to the game (Esc)">Back to game</button>
+      </div>${err}${body}`;
+    el.querySelector("#ex-undo").addEventListener("click", () => this.exploreUndo());
+    el.querySelector("#ex-exit").addEventListener("click", () => this.exitExplore());
+    el.querySelector("#ex-engine").addEventListener("click", () => {
+      const uci = this.engineMove();
+      if (uci) this.playExplore(uci);
+    });
   }
 
   renderSummary(el) {
@@ -568,6 +788,12 @@ class Review {
   }
 
   nav(what) {
+    if (what === "explore") return this.explore ? this.exitExplore() : this.enterExplore();
+    if (this.explore) {
+      // inside explore mode the arrows step through your own line, not the game
+      if (what === "prev") return this.exploreUndo();
+      if (!["flip", "engine", "marks"].includes(what)) return;
+    }
     if (what === "first") this.goto(0);
     else if (what === "prev") this.goto(this.ply - 1);
     else if (what === "next") this.goto(this.ply + 1);
@@ -590,7 +816,8 @@ class Review {
   }
 
   onKey(e) {
-    const map = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last", ArrowUp: "first", ArrowDown: "last", f: "flip", e: "engine", k: "marks" };
+    const map = { ArrowLeft: "prev", ArrowRight: "next", Home: "first", End: "last", ArrowUp: "first", ArrowDown: "last", f: "flip", e: "engine", k: "marks", x: "explore" };
+    if (e.key === "Escape" && this.explore) return this.exitExplore();
     if (map[e.key]) {
       e.preventDefault();
       this.nav(map[e.key]);

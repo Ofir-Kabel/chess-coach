@@ -192,6 +192,217 @@ def king_zone(board: chess.Board) -> dict:
     }
 
 
+CENTER = chess.SquareSet([chess.D4, chess.E4, chess.D5, chess.E5])
+MOBILITY_LIMIT = {chess.KNIGHT: 3, chess.BISHOP: 4, chess.ROOK: 4}
+
+
+def mobility(board: chess.Board, square: chess.Square) -> int:
+    """Squares a piece attacks that are not occupied by its own side."""
+    piece = board.piece_at(square)
+    return len(chess.SquareSet(board.attacks_mask(square) & ~board.occupied_co[piece.color]))
+
+
+def squares_word(n: int) -> str:
+    return f"{n} square" if n == 1 else f"{n} squares"
+
+
+def piece_label(board: chess.Board, square: chess.Square) -> str:
+    piece = board.piece_at(square)
+    return f"{chess.piece_name(piece.piece_type)} on {chess.square_name(square)}"
+
+
+def inactivity_reason(board: chess.Board, square: chess.Square, ph: str) -> str:
+    piece = board.piece_at(square)
+    file, rank = chess.square_file(square), chess.square_rank(square)
+    home = 0 if piece.color == chess.WHITE else 7
+    if piece.piece_type == chess.KNIGHT and file in (0, 7):
+        return "a knight on the edge of the board attacks fewer squares"
+    if piece.piece_type == chess.BISHOP:
+        pawns = [
+            s
+            for s in board.attacks(square)
+            if (p := board.piece_at(s)) and p.color == piece.color and p.piece_type == chess.PAWN
+        ]
+        if pawns:
+            return "it is blocked by its own pawns"
+    if piece.piece_type == chess.ROOK:
+        own_pawn_on_file = any(
+            (p := board.piece_at(chess.square(file, r)))
+            and p.piece_type == chess.PAWN
+            and p.color == piece.color
+            for r in range(8)
+        )
+        if own_pawn_on_file:
+            return "it is stuck behind its own pawn on an unopened file"
+    if piece.piece_type == chess.ROOK:
+        return "no open file for it yet" if ph != "endgame" else "it is boxed in"
+    if rank == home and ph == "opening":
+        return "it has not been developed yet"
+    return "other pieces and pawns box it in"
+
+
+def relocation_ideas(board: chess.Board, square: chess.Square, limit: int = 2) -> list[dict]:
+    """Safe squares where the piece on `square` would control clearly more squares."""
+    piece = board.piece_at(square)
+    color = piece.color
+    base = mobility(board, square)
+    ideas = []
+    for to in board.attacks(square):
+        occupant = board.piece_at(to)
+        if occupant and occupant.color == color:
+            continue
+        probe = board.copy(stack=False)
+        probe.remove_piece_at(square)
+        probe.set_piece_at(to, piece)
+        enemy = probe.attackers(not color, to)
+        if enemy:
+            cheapest = min(VALUES.get(probe.piece_at(a).piece_type, 100) for a in enemy)
+            if cheapest < VALUES[piece.piece_type] or not probe.attackers(color, to):
+                continue
+        gain = mobility(probe, to)
+        if gain >= base + 2:
+            ideas.append({"to": chess.square_name(to), "mobility": gain})
+    ideas.sort(key=lambda i: -i["mobility"])
+    return ideas[:limit]
+
+
+def weakest_piece(board: chess.Board, color: chess.Color, ph: str) -> dict | None:
+    """The least active minor piece or rook of `color`, if any is clearly passive."""
+    candidates = []
+    for sq, p in board.piece_map().items():
+        if p.color != color or p.piece_type not in MOBILITY_LIMIT:
+            continue
+        if p.piece_type == chess.ROOK and ph == "opening":
+            continue  # rooks wait for open files in the opening
+        m = mobility(board, sq)
+        if m <= MOBILITY_LIMIT[p.piece_type]:
+            candidates.append((m, VALUES[p.piece_type], sq))
+    if not candidates:
+        return None
+    m, _, sq = min(candidates)
+    return {
+        "square": chess.square_name(sq),
+        "piece": chess.piece_name(board.piece_at(sq).piece_type),
+        "mobility": m,
+        "why": inactivity_reason(board, sq, ph),
+        "ideas": relocation_ideas(board, sq),
+    }
+
+
+def why_move(
+    board: chess.Board,
+    move: chess.Move,
+    pv: list[str],
+    score: dict,
+    pov: chess.Color,
+    your: str,
+    ph: str,
+) -> list[str]:
+    """Facts about `move` (at most 3, most important first). Tactical claims come from the
+    engine line `pv`; everything else is read directly off the board."""
+    sq = chess.square_name
+    reasons: list[str] = []
+    mover = board.piece_at(move.from_square)
+    name = chess.piece_name(mover.piece_type)
+    after = board.copy(stack=False)
+    after.push(move)
+
+    if after.is_checkmate():
+        return ["It delivers checkmate."]
+    mate = mate_in(score, pov)
+    if mate is not None and mate > 0:
+        line = " ".join(pv_san(board.fen(), pv[: 2 * mate - 1]))
+        reasons.append(f"It leads to checkmate in {mate}: {line}.")
+    if board.is_check():
+        reasons.append(f"It gets {your} king out of check.")
+    if board.is_capture(move):
+        victim = board.piece_at(move.to_square)
+        victim_name = chess.piece_name(victim.piece_type) if victim else "pawn"
+        swing = material_swing(board.fen(), pv, pov) if pv else 0
+        if not board.attackers(not pov, move.to_square):
+            reasons.append(
+                f"It takes the {victim_name} on {sq(move.to_square)}, which was undefended."
+            )
+        elif swing >= 1:
+            reasons.append(
+                f"It takes the {victim_name} on {sq(move.to_square)} and comes out ahead "
+                "after the exchanges."
+            )
+        else:
+            reasons.append(f"It trades the {name} for the {victim_name} on {sq(move.to_square)}.")
+    targets = fork_targets(after, move.to_square)
+    if len(targets) >= 2 and not after.is_checkmate():
+        names = " and ".join(f"{piece_name(after.piece_at(t))} on {sq(t)}" for t in targets[:2])
+        reasons.append(f"It forks the {names}: the opponent can't save both.")
+    elif targets and not board.is_capture(move):
+        t = targets[0]
+        victim = after.piece_at(t)
+        free = not after.attackers(not pov, t)
+        extra = ", which is undefended" if free else ""
+        if victim.piece_type == chess.KING:
+            reasons.append("It gives check, forcing the opponent to respond.")
+        else:
+            reasons.append(f"It attacks the {piece_name(victim)} on {sq(t)}{extra}.")
+    elif after.is_check() and not after.is_checkmate():
+        reasons.append("It gives check, forcing the opponent to respond.")
+    threatened = hanging(board, pov)
+    still = hanging(after, pov)
+    if move.from_square in threatened and move.to_square not in still:
+        reasons.append(f"It moves the attacked {name} to safety.")
+    else:
+        saved = [s for s in threatened if s != move.from_square and s not in still]
+        if saved:
+            reasons.append(
+                f"It protects the {piece_label(board, saved[0])}, which was under attack."
+            )
+    if board.is_castling(move):
+        reasons.append("It castles: the king gets safe and the rook joins the game.")
+    if mover.piece_type in MOBILITY_LIMIT or mover.piece_type == chess.QUEEN:
+        before_m, after_m = mobility(board, move.from_square), mobility(after, move.to_square)
+        if after_m - before_m >= 2:
+            reasons.append(
+                f"The {name} goes from controlling {squares_word(before_m)} to {after_m}: "
+                "much more active."
+            )
+    freed = []
+    for s, p in board.piece_map().items():
+        if p.color != pov or s == move.from_square or p.piece_type not in MOBILITY_LIMIT:
+            continue
+        if after.piece_at(s) == p:
+            freed.append((mobility(after, s) - mobility(board, s), s))
+    if freed and max(freed)[0] >= 3:
+        gain, s = max(freed)
+        reasons.append(
+            f"It opens up the {piece_label(board, s)}: it goes from controlling "
+            f"{squares_word(mobility(board, s))} to {mobility(after, s)}."
+        )
+    home = 0 if pov == chess.WHITE else 7
+    if (
+        ph == "opening"
+        and mover.piece_type in (chess.KNIGHT, chess.BISHOP)
+        and chess.square_rank(move.from_square) == home
+    ):
+        reasons.append(f"It develops the {name}.")
+    if move.to_square in CENTER and mover.piece_type in (chess.PAWN, chess.KNIGHT, chess.BISHOP):
+        reasons.append("It takes a central square.")
+    if not reasons and not still:
+        reasons.append(
+            f"It keeps all {your} pieces protected and gives the opponent nothing to attack."
+        )
+    return reasons[:3]
+
+
+def reply_text(
+    board_after: chess.Board, reply: list[str], score: dict, pov: chess.Color, ph: str
+) -> str:
+    """Why the opponent's best reply to a move hurts, in the reply's own terms."""
+    san = pv_san(board_after.fen(), reply[:1])[0]
+    move = chess.Move.from_uci(reply[0])
+    facts = why_move(board_after, move, reply, score, not pov, "their", ph)
+    facts = [f"{san} {s[3:]}" if s.startswith("It ") else s for s in facts if "keeps all" not in s]
+    return " ".join([f"This lets the opponent play {san}.", *facts[:2]])
+
+
 def phase(board: chess.Board, ply: int) -> str:
     non_pawn = sum(
         VALUES[p.piece_type]
@@ -312,10 +523,31 @@ def explain_move(r: dict, my_color: str, start_clock: float | None) -> dict:
                 who = "Your opponent" if mine else "You"
                 reasons.append(f"{who} just made a mistake, and this move doesn't punish it.")
             elif reply_san:
-                reasons.append(f"It gives the opponent a better game after {reply_san[0]}.")
+                reasons.append(reply_text(after, reply, r["eval_after"], pov, ph))
+
+    # ---- why the engine's best move is best (shown for every move, even when it was played) ----
+    best_uci = r["best_uci"]
+    why_best = None
+    if best_uci and r["lines"]:
+        bmove = chess.Move.from_uci(best_uci)
+        top = r["lines"][0]
+        why_best = {
+            "san": r["best_san"],
+            "uci": best_uci,
+            "same_as_played": best_uci == r["uci"],
+            "reasons": why_move(before, bmove, top["pv"], top["score"], pov, your, ph),
+        }
+        weak_before = weakest_piece(before, pov, ph)
+        if weak_before and weak_before["square"] == sq(bmove.from_square):
+            why_best["reasons"].insert(
+                0,
+                f"It improves {your} least active piece, the {weak_before['piece']} on "
+                f"{weak_before['square']} (it controls only "
+                f"{squares_word(weak_before['mobility'])}: {weak_before['why']}).",
+            )
+            why_best["reasons"] = why_best["reasons"][:3]
 
     # ---- what the best move would have done ----
-    best_uci = r["best_uci"]
     if best_uci and best_uci != r["uci"] and r["lines"]:
         line = r["lines"][0]
         best = chess.Move.from_uci(best_uci)
@@ -359,13 +591,21 @@ def explain_move(r: dict, my_color: str, start_clock: float | None) -> dict:
             best_reason = f"{bsan} develops a new piece."
             tag = "development"
         else:
-            best_reason = f"The engine prefers {bsan}: {' '.join(line['pv_san'][:5])}."
+            best_reason = " ".join(why_best["reasons"])
             tag = None
         # a stronger missed-chance tag outranks a generic one on the played move
         if r["cls"] in BAD and tag and tag not in tags:
             tags.append(tag)
     if r["cls"] in BAD and not tags:
         tags.append("endgame" if ph == "endgame" else "positional")
+
+    # ---- your most passive piece after this move (always about the user's side) ----
+    weak = weakest_piece(after, color_of(my_color), ph)
+    if weak and mine and r["cls"] in BAD and "positional" in tags:
+        reasons.append(
+            f"Meanwhile your {weak['piece']} on {weak['square']} still does very little "
+            f"(it controls {squares_word(weak['mobility'])}: {weak['why']})."
+        )
 
     # ---- time pressure ----
     pressure = bool(
@@ -396,6 +636,8 @@ def explain_move(r: dict, my_color: str, start_clock: float | None) -> dict:
     return {
         "reasons": reasons,
         "best_reason": best_reason,
+        "why_best": why_best,
+        "weak_piece": weak,
         "tags": tags if mine else [],
         "principle": principle,
         "phase": ph,
@@ -403,6 +645,7 @@ def explain_move(r: dict, my_color: str, start_clock: float | None) -> dict:
         "marks": {
             "hanging": [sq(s) for c in (chess.WHITE, chess.BLACK) for s in hanging(after, c)],
             "king": king_zone(after),
+            "weak": weak["square"] if weak else None,
         },
     }
 
