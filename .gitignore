@@ -24,6 +24,10 @@ venv/
 .DS_Store
 Thumbs.db
 
+# Local data (games, analysis) and engine binary
+data/
+engine/
+
 # Logs
 logs/
 *.log
