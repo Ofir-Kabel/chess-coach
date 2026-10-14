@@ -1,0 +1,36 @@
+"""Application settings, loaded from environment variables.
+
+In development the values come from the `.env` file at the project root.
+This is the only module that reads environment variables.
+"""
+
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+load_dotenv(PROJECT_ROOT / ".env")
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_env: str = os.getenv("APP_ENV", "development")
+    log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    api_host: str = os.getenv("API_HOST", "127.0.0.1")
+    api_port: int = int(os.getenv("API_PORT", "8000"))
+    api_key: str = os.getenv("API_KEY", "")
+    http_timeout: float = float(os.getenv("HTTP_TIMEOUT", "30"))
+
+
+settings = Settings()
+
+
+def configure_logging(level: str | None = None) -> None:
+    logging.basicConfig(
+        level=level or settings.log_level,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+    )
