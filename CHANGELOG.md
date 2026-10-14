@@ -8,6 +8,9 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `start.vbs` launcher: starts the server with no console window, opens the app in an Edge app window, and stops the server (and Stockfish) shortly after that window is closed. Never stops while an analysis is running. Replaces `start.bat`.
+- Settings `EXIT_ON_CLOSE` and `API_RELOAD`; server logs go to `logs/server.log` when there is no console.
+
 - Explore mode: drag pieces to try your own move from any position; the engine rates it, shows the best move, and where the line leads (`POST /api/explore/move`, `GET /api/explore/legal`).
 - The best move is marked and explained for every move, with concrete reasons (what it attacks, protects, opens, develops).
 - "Your least active piece" tip: names the piece, why it is passive, and safer squares where it would control more.

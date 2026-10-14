@@ -24,6 +24,11 @@ class Settings:
     api_port: int = int(os.getenv("API_PORT", "8000"))
     api_key: str = os.getenv("API_KEY", "")
     http_timeout: float = float(os.getenv("HTTP_TIMEOUT", "30"))
+    api_reload: bool = (
+        os.getenv("API_RELOAD")
+        or ("1" if os.getenv("APP_ENV", "development") == "development" else "0")
+    ).lower() in ("1", "true")
+    exit_on_close: bool = (os.getenv("EXIT_ON_CLOSE") or "").lower() in ("1", "true")
     chesscom_username: str = os.getenv("CHESSCOM_USERNAME", "")
     db_path: str = os.getenv("DB_PATH") or str(PROJECT_ROOT / "data" / "chess_coach.db")
     stockfish_path: str = os.getenv("STOCKFISH_PATH") or str(

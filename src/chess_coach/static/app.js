@@ -3,6 +3,13 @@ import { Chessground } from "/static/vendor/chessground.min.js";
 const view = document.getElementById("view");
 const PAGE_SIZE = 50;
 
+// ---------- lifecycle: lets a launcher-started server stop when this window closes ----------
+const beat = () => fetch("/api/heartbeat", { method: "POST", keepalive: true }).catch(() => {});
+beat();
+setInterval(beat, 5000);
+// "closing" is cancelled by the next heartbeat, so a reload does not stop the server
+window.addEventListener("pagehide", () => navigator.sendBeacon("/api/closing"));
+
 // ---------- helpers ----------
 async function api(path, opts) {
   const res = await fetch(path, opts);

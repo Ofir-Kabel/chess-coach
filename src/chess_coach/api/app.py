@@ -16,6 +16,7 @@ from .. import __version__, chesscom, db, engine, explain, explore, pgn, profile
 from ..analyzer import Analyzer
 from ..config import settings
 from ..explore import Explorer
+from ..lifecycle import Lifecycle
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
@@ -60,6 +61,16 @@ def get_analyzer() -> Analyzer:
 Az = Annotated[Analyzer, Depends(get_analyzer)]
 
 
+def analysis_running() -> bool:
+    if not get_analyzer.cache_info().currsize:
+        return False
+    overview = get_analyzer().overview()
+    return bool(overview["queued"] or overview["running"])
+
+
+lifecycle = Lifecycle(busy=analysis_running)
+
+
 @lru_cache
 def get_explorer() -> Explorer:
     return Explorer(
@@ -83,6 +94,16 @@ class ExploreMove(BaseModel):
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "env": settings.app_env}
+
+
+@app.post("/api/heartbeat", status_code=204)
+def heartbeat() -> None:
+    lifecycle.beat()
+
+
+@app.post("/api/closing", status_code=204)
+def closing() -> None:
+    lifecycle.closing()
 
 
 @app.post("/api/sync")
