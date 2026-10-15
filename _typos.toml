@@ -1,0 +1,8 @@
+# Third-party code and binaries are not ours to spell-check.
+[files]
+extend-exclude = ["src/chess_coach/static/vendor/*", "docs/images/*", "*.ico"]
+
+[default.extend-words]
+# Chess notation and local names that only look like typos.
+Nd = "Nd"
+rmove = "rmove"

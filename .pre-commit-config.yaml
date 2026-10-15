@@ -13,6 +13,7 @@ repos:
     rev: v1.51.1
     hooks:
       - id: typos
+        args: [--force-exclude]  # report only (never --write-changes); honor _typos.toml excludes
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.0
     hooks:
