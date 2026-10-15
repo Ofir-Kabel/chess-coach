@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -33,6 +34,11 @@ def test_api_responses_are_not_cached(client) -> None:
     assert client.get("/api/games").headers["cache-control"] == "no-store"
 
 
+def test_front_end_files_are_revalidated(client) -> None:
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
+
+
 def test_missing_game_404(client) -> None:
     assert client.get("/api/games/nope/moves").status_code == 404
 
@@ -55,3 +61,21 @@ def test_explore_move_rejects_illegal_moves(client) -> None:
     response = client.post("/api/explore/move", json={"fen": fen, "uci": "e2e5"})
     assert response.status_code == 400
     assert "Illegal move e2e5" in response.json()["detail"]
+
+
+def test_sync_reports_an_unknown_chesscom_user(client, monkeypatch) -> None:
+    from dataclasses import replace
+
+    from chess_coach import chesscom
+    from chess_coach.api import app as app_module
+
+    monkeypatch.setattr(
+        app_module, "settings", replace(app_module.settings, chesscom_username="nobody")
+    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(404))
+    monkeypatch.setattr(chesscom, "make_client", lambda: httpx.Client(transport=transport))
+
+    response = client.post("/api/sync")
+
+    assert response.status_code == 404
+    assert "no user named 'nobody'" in response.json()["detail"]

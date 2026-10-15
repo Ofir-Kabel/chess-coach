@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -33,10 +34,14 @@ app = FastAPI(title="chess-coach", version=__version__, lifespan=lifespan)
 
 @app.middleware("http")
 async def no_cache_api(request: Request, call_next):
-    """API data changes as analyses finish; never let the browser reuse an old response."""
+    """API data changes as analyses finish, and the front end changes between versions: never let
+    the browser reuse a response without asking the server first."""
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
+    path = request.url.path
+    if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    elif path == "/" or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"  # revalidate; unchanged files are a 304
     return response
 
 
@@ -110,8 +115,20 @@ def closing() -> None:
 def sync(conn: Conn) -> dict:
     if not settings.chesscom_username:
         raise HTTPException(400, "CHESSCOM_USERNAME is not set in .env")
-    with chesscom.make_client() as client:
-        added = chesscom.sync_games(conn, client, settings.chesscom_username, int(time.time()))
+    name = settings.chesscom_username
+    try:
+        with chesscom.make_client() as client:
+            added = chesscom.sync_games(conn, client, name, int(time.time()))
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise HTTPException(
+                404, f"chess.com has no user named {name!r}. Check CHESSCOM_USERNAME."
+            ) from exc
+        raise HTTPException(
+            502, f"chess.com answered {exc.response.status_code}; try again later."
+        ) from exc
+    except httpx.TransportError as exc:
+        raise HTTPException(502, f"Could not reach chess.com: {exc}") from exc
     return {"added": added}
 
 

@@ -140,7 +140,7 @@ cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, trans
 #board.exploring { outline: 3px solid var(--green); }
 .sw.weak-piece { box-shadow: inset 0 0 0 2px rgba(255, 164, 89, 1); }
 
-#coach { flex: none; max-height: 52%; overflow: auto; }
+#coach { flex: none; max-height: 62%; overflow: auto; }
 .explore-bar {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px;
   background: var(--panel-2); border-bottom: 1px solid var(--line);

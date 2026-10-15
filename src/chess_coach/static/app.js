@@ -24,6 +24,8 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+const ratingText = (r) => (r == null ? "" : `(${r})`);
+
 function fmtClock(sec) {
   if (sec == null) return "";
   const m = Math.floor(sec / 60);
@@ -130,8 +132,8 @@ async function renderGames(page) {
       return `<tr class="row" data-id="${g.uuid}">
         <td class="muted">${esc(g.time_class)}</td>
         <td class="players">
-          <div><span class="dot white"></span>${esc(w.name)} <span class="rating">(${w.rating ?? "?"})</span></div>
-          <div><span class="dot black"></span>${esc(b.name)} <span class="rating">(${b.rating ?? "?"})</span></div>
+          <div><span class="dot white"></span>${esc(w.name)} <span class="rating">${ratingText(w.rating)}</span></div>
+          <div><span class="dot black"></span>${esc(b.name)} <span class="rating">${ratingText(b.rating)}</span></div>
         </td>
         <td><span class="res ${g.outcome}">${sym}</span></td>
         <td class="muted">${esc(g.result_code)}</td>
@@ -408,7 +410,7 @@ class Review {
     const bottom = this.orientation === g.my_color ? me : opp;
     const top = bottom === me ? opp : me;
     const bar = (p) => `<div class="avatar">${p.color === "white" ? "♔" : "♚"}</div>
-      <span class="name">${esc(p.name)}</span><span class="rating">(${p.rating ?? "?"})</span>
+      <span class="name">${esc(p.name)}</span><span class="rating">${ratingText(p.rating)}</span>
       <span class="clock ${p.color === "white" ? "white-side" : ""}">${fmtClock(this.clockAt(p.color))}</span>`;
     document.getElementById("bar-top").innerHTML = bar(top);
     document.getElementById("bar-bottom").innerHTML = bar(bottom);
