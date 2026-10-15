@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "chess-coach"
 description = "Local chess coach that analyzes your chess.com games with Stockfish and explains mistakes."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dynamic = ["version", "dependencies"]
 
 [tool.setuptools.dynamic]
@@ -18,7 +18,7 @@ where = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]

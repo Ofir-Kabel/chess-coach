@@ -17,9 +17,9 @@ git switch main
 git pull                       # skip if there is no remote yet
 git switch -c feat/short-topic
 # work, commit in small steps
-ruff format .
-ruff check .
-pytest
+make format                    # or: ruff format . && ruff check --fix .
+make lint
+make test
 git push -u origin feat/short-topic
 # open a Pull Request on GitHub, wait for CI, squash-merge
 git switch main
@@ -49,9 +49,9 @@ chore: bump fastapi to 0.120
 
 ## Dependencies
 
-- Runtime dependency: add to `requirements.txt`.
-- Development-only tool: add to `requirements-dev.txt`.
-- Then run `python -m pip install -r requirements-dev.txt`.
+- Dependencies are pinned to exact versions. Runtime: `requirements.txt`. Development-only:
+  `requirements-dev.txt`. Then run `python -m pip install -r requirements-dev.txt`.
+- Third-party code that is copied into the repo must be listed in `THIRD_PARTY_NOTICES.md`.
 
 ## Settings and secrets
 

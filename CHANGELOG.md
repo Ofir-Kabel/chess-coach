@@ -6,34 +6,43 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-15
+
+First public release.
+
 ### Added
 
-- `start.vbs` launcher: starts the server with no console window, opens the app in an Edge app window, and stops the server (and Stockfish) shortly after that window is closed. Never stops while an analysis is running. Replaces `start.bat`.
-- Settings `EXIT_ON_CLOSE` and `API_RELOAD`; server logs go to `logs/server.log` when there is no console.
-
-- Explore mode: drag pieces to try your own move from any position; the engine rates it, shows the best move, and where the line leads (`POST /api/explore/move`, `GET /api/explore/legal`).
-- The best move is marked and explained for every move, with concrete reasons (what it attacks, protects, opens, develops).
-- "Your least active piece" tip: names the piece, why it is passive, and safer squares where it would control more.
-- Opponent replies are explained in their own terms ("Rf7 attacks the bishop on e7, which is undefended") instead of a generic sentence.
+- Sync finished games from the chess.com public API into a local SQLite database
+  (`POST /api/sync`, `GET /api/games`, `GET /api/games/{uuid}`).
+- Game review screen: green board, move list with clocks, eval bar, keyboard navigation
+  (arrow keys, Home/End, `F` flip, `E` engine move, `K` highlights, `X` explore), deep links to a move
+  (`#/game/<id>/<ply>`).
+- Stockfish analysis in a background queue with move classification
+  (Great/Best/Excellent/Good/Inaccuracy/Mistake/Miss/Blunder) and accuracy per game.
+- Plain-English coaching per move: what went wrong, why the best move is best (what it attacks,
+  protects, opens or develops), and the principle behind it. Tactical claims come only from the engine line.
+- Board highlights: squares around the king (attacked, blocked, safe), under-protected pieces, and
+  "your least active piece" with safer squares for it.
+- Explore mode: drag pieces to try your own move from any position; the engine rates it, shows the best
+  move and where the line leads (`POST /api/explore/move`, `GET /api/explore/legal`).
+- Profile page: accuracy and rating trends, accuracy by game phase, errors per game, share of errors under
+  time pressure, recurring weaknesses ranked by cost with practice advice and links to the exact moves,
+  opening scores.
+- `start.vbs` launcher: starts the server without a console window, opens the app in an Edge app window,
+  and stops the server (and Stockfish) shortly after that window is closed; never while an analysis is
+  running. Settings `EXIT_ON_CLOSE`, `API_RELOAD`, `ANALYSIS_DEPTH`, `ANALYSIS_MAX_SECONDS`,
+  `ENGINE_THREADS`, `STOCKFISH_PATH`.
+- `Makefile`, pre-commit hooks, CI, and exact dependency pins.
 
 ### Fixed
 
-- A passive rook is no longer described as "not developed".
-
-- `start.bat` launcher (starts the server if needed and opens the browser) and an app icon for a desktop shortcut.
-- Sync finished games from the chess.com public API into a local SQLite database.
-- API: `POST /api/sync`, `GET /api/games`, `GET /api/games/{uuid}`.
-- Game review screen: green board, move list with clocks, keyboard navigation (←/→/Home/End/F), flip board.
-- Games list with result, opponent and date.
-- Stockfish analysis in a background queue: eval bar, best-move arrow, move classification (Great/Best/Excellent/Good/Inaccuracy/Mistake/Miss/Blunder), accuracy per game.
-- Deep links to a move: `#/game/<id>/<ply>`.
-- Coach explanations per move in plain English (hanging pieces, missed threats, forks, mates, material, opening principles, time pressure), each with the principle behind it. Claims come only from the engine line.
-- Board highlights: squares around the king (attacked / blocked / safe) and under-protected pieces (toggle with K).
-- Profile page: accuracy and rating trends, accuracy per game phase, errors per game, share of errors under time pressure, recurring weaknesses ranked by cost with practice advice and links to the exact moves, opening scores.
-- Per-position time cap for analysis (`ANALYSIS_MAX_SECONDS`, default 1s); engine uses half the CPU cores by default.
+- A mistyped chess.com username now gives a clear "no user named ..." message instead of an internal server
+  error, and permanent client errors (404) are no longer retried.
+- The browser always revalidates the front-end files, so an update is never hidden by a stale cache.
+- Ratings are hidden instead of showing "(?)" when a game has none.
 
 ## [0.1.0] - 2026-10-14
 
 ### Added
 
-- Initial project scaffold (api, bot).
+- Initial project scaffold.
