@@ -38,7 +38,7 @@ Move-Item engine\sf\stockfish\stockfish-windows-x86-64-universal.exe engine\stoc
 .venv\Scripts\python -m chess_coach.api
 ```
 
-Open <http://127.0.0.1:8000>, click **Sync games**, open a game and click **Analyze this game**
+Open <http://127.0.0.1:8910>, click **Sync games**, open a game and click **Analyze this game**
 (about 1-2 minutes per game on the test machine). Stop the server with Ctrl+C.
 
 Windows users can also double-click `start.vbs`: it starts the server without a console window, opens an app
@@ -105,7 +105,7 @@ Settings live in `.env` (see `.env.example`):
 | `ANALYSIS_MAX_SECONDS` | 1.0 | time cap per position (depth or time, whichever first) |
 | `ENGINE_THREADS` | half the CPU cores | threads for the background analysis |
 | `DB_PATH` | `data/chess_coach.db` | local SQLite file |
-| `API_HOST` / `API_PORT` | `127.0.0.1` / `8000` | where the server listens |
+| `API_HOST` / `API_PORT` | `127.0.0.1` / `8910` | where the server listens |
 
 The app only talks to the public chess.com API. There is no telemetry; your games and analysis stay in the
 local database file.
@@ -123,7 +123,7 @@ local database file.
 - **"Stockfish not found"**: put the binary at `engine\stockfish.exe` or set `STOCKFISH_PATH` in `.env`.
 - **"CHESSCOM_USERNAME is not set"**: add it to `.env` and restart the server.
 - **"chess.com has no user named ..."**: check the spelling of `CHESSCOM_USERNAME`.
-- **Port 8000 is busy**: set `API_PORT` in `.env`.
+- **Port 8910 is busy**: set `API_PORT` in `.env`.
 - **`start.vbs` shows an error**: details are in `logs\server.log`.
 
 ## Development

@@ -6,8 +6,10 @@ Dim sh, fso, root, url, i, edge, candidate
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
-url = "http://127.0.0.1:8000"
+url = "http://127.0.0.1:8910"
 
+' True only if chess-coach itself answers on this port. A plain "200 OK" is not enough: another
+' local project could default to the same port and would otherwise look like "already running".
 Function IsUp()
     Dim http
     On Error Resume Next
@@ -15,7 +17,7 @@ Function IsUp()
     http.setTimeouts 500, 500, 500, 500
     http.open "GET", url & "/health", False
     http.send
-    IsUp = (Err.Number = 0 And http.Status = 200)
+    IsUp = (Err.Number = 0 And http.Status = 200 And InStr(http.responseText, """chess-coach""") > 0)
     On Error GoTo 0
 End Function
 

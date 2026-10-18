@@ -25,7 +25,7 @@ explains each mistake in plain English. Python 3.14, FastAPI, SQLite, vanilla JS
 
 ```bash
 make setup     # venv + pinned dependencies
-make run       # http://127.0.0.1:8000
+make run       # http://127.0.0.1:8910
 make test      # pytest
 make lint      # ruff format --check + ruff check
 make format    # ruff format + ruff check --fix

@@ -98,7 +98,9 @@ class ExploreMove(BaseModel):
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "env": settings.app_env}
+    # "service" lets a launcher confirm it is actually talking to chess-coach, not some other
+    # app that happens to be using the same port (e.g. another local project with the same default).
+    return {"status": "ok", "env": settings.app_env, "service": "chess-coach"}
 
 
 @app.post("/api/heartbeat", status_code=204)

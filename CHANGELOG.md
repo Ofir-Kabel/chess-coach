@@ -6,6 +6,14 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Default port changed from 8000 to 8910: another local project on this machine also defaults to
+  8000, so the desktop shortcut could open that app's page instead of chess-coach. `/health` now also
+  reports `"service": "chess-coach"`, and `start.vbs` checks for it before reusing an "already
+  running" server, so a future port collision fails over to starting chess-coach instead of silently
+  showing the wrong app.
+
 ## [0.2.0] - 2026-10-15
 
 First public release.

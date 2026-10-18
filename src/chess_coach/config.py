@@ -21,7 +21,7 @@ class Settings:
     app_env: str = os.getenv("APP_ENV", "development")
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
     api_host: str = os.getenv("API_HOST", "127.0.0.1")
-    api_port: int = int(os.getenv("API_PORT", "8000"))
+    api_port: int = int(os.getenv("API_PORT", "8910"))
     api_key: str = os.getenv("API_KEY", "")
     http_timeout: float = float(os.getenv("HTTP_TIMEOUT", "30"))
     api_reload: bool = (
