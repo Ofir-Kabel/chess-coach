@@ -57,7 +57,9 @@ def test_import_starts_after_the_opponent_move():
     not __import__("pathlib").Path(settings.stockfish_path).is_file(), reason="needs Stockfish"
 )
 def test_bundled_puzzles_are_solvable_by_the_engine():
-    trainer = Explorer(lambda: open_engine(settings.stockfish_path, 2), 24, 3.0)
+    trainer = Explorer(
+        lambda: open_engine(settings.stockfish_path, 2), training.DEPTH, training.MAX_SECONDS
+    )
     try:
         for p in training.load().values():
             fen, color = p["fen"], "white" if p["fen"].split()[1] == "w" else "black"

@@ -119,6 +119,8 @@ async function play(from, to) {
   const promotes = piece?.role === "pawn" && (to[1] === "8" || to[1] === "1");
   s.busy = true;
   cg.set({ movable: { color: undefined } });
+  say("בודק את המהלך… זה יכול לקחת כמה שניות.");
+  const waiting = document.querySelector("#panel .t-card");
   try {
     const res = await api("/api/training/move", {
       method: "POST",
@@ -131,6 +133,7 @@ async function play(from, to) {
       }),
     });
     if (state !== s) return;
+    waiting.remove();
     say(card(res));
     if (res.verdict !== "wrong") {
       s.done = res.solved ? s.puzzle.moves : s.done + 1;
@@ -148,6 +151,7 @@ async function play(from, to) {
       }
     }
   } finally {
+    waiting.remove();
     if (state === s) {
       s.busy = false;
       show(); // a wrong move snaps back to the position before it

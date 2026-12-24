@@ -92,7 +92,11 @@ Ex = Annotated[Explorer, Depends(get_explorer)]
 @lru_cache
 def get_trainer() -> Explorer:
     # deeper than explore mode: long mates and pawn breakthroughs need it
-    return Explorer(lambda: engine.open_engine(settings.stockfish_path, 2), 24, 3.0)
+    return Explorer(
+        lambda: engine.open_engine(settings.stockfish_path, settings.engine_threads),
+        training.DEPTH,
+        training.MAX_SECONDS,
+    )
 
 
 Tr = Annotated[Explorer, Depends(get_trainer)]

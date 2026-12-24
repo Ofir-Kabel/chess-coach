@@ -7,6 +7,9 @@ from pathlib import Path
 BUNDLED = Path(__file__).with_name("puzzles.json")
 
 GOALS = ("win", "mate")
+# engine limits per position; one move needs up to three positions
+DEPTH = 24
+MAX_SECONDS = 1.5
 # a move that is not the engine's first choice still counts when it keeps the win
 WIN_CP = 150
 MAX_DROP = 5.0
