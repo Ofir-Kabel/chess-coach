@@ -1,4 +1,5 @@
 import { Chessground } from "/static/vendor/chessground.min.js";
+import { renderTraining, destroyTraining } from "/static/training.js";
 
 const view = document.getElementById("view");
 const PAGE_SIZE = 50;
@@ -88,10 +89,12 @@ function showError(err) {
 // ---------- router ----------
 function route() {
   const hash = location.hash || "#/";
-  const current = hash.startsWith("#/profile") ? "profile" : "games";
+  const current = hash.startsWith("#/profile") ? "profile" : hash.startsWith("#/training") ? "training" : "games";
   document.querySelectorAll(".nav-item").forEach((a) => a.classList.toggle("active", a.dataset.route === current));
   if (review) review.destroy();
   review = null;
+  destroyTraining();
+  if (current === "training") return renderTraining(view, hash.split("/")[2]).catch(showError);
   const m = hash.match(/^#\/game\/([\w-]+)(?:\/(\d+))?/);
   if (m) return openReview(m[1], Number(m[2] || 0)).catch(showError);
   if (current === "profile") return renderProfile().catch(showError);

@@ -15,6 +15,8 @@ explains each mistake in plain English. Python 3.14, FastAPI, SQLite, vanilla JS
 | `src/chess_coach/review.py` | win%, accuracy, move classification |
 | `src/chess_coach/explain.py` | plain-English reasons, weakest piece, board marks |
 | `src/chess_coach/explore.py` | "try another move" mode (on-demand analysis) |
+| `src/chess_coach/training.py` | training puzzles and move verdicts (`puzzles.json`) |
+| `src/chess_coach/import_puzzles.py` | Lichess puzzle database importer |
 | `src/chess_coach/profile.py` | cross-game weaknesses and trends |
 | `src/chess_coach/lifecycle.py` | stops a launcher-started server when its window closes |
 | `src/chess_coach/api/app.py` | HTTP endpoints, serves `static/` |

@@ -6,6 +6,13 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Training page: puzzle ladders (pawn endgames, mate in 1 to 5 from the same mating line) with a
+  verdict, reasons and the engine's reply for every move, in Hebrew headings.
+- `python -m chess_coach.import_puzzles` imports themed puzzles from the CC0 Lichess puzzle database.
+  New setting `PUZZLES_PATH`.
+
 ### Fixed
 
 - Default port changed from 8000 to 8910: another local project on this machine also defaults to

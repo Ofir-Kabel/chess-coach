@@ -65,6 +65,10 @@ window, and stops everything again shortly after you close that window.
   least active piece with safer squares for it.
 - **Explore mode:** drag pieces to try your own move from any position; the engine rates it and shows where
   it leads.
+- **Training:** puzzle ladders by theme (pawn endgames, mates built backwards from mate in 1 to mate in 5),
+  with feedback on every move. More puzzles: download `lichess_db_puzzle.csv.zst` from
+  [database.lichess.org](https://database.lichess.org/#puzzles) and run
+  `python -m chess_coach.import_puzzles lichess_db_puzzle.csv.zst`.
 - **Profile:** accuracy and rating trends, accuracy by game phase, your recurring weaknesses ranked by how much
   winning chance they cost, with practice advice and links to the exact moves.
 
