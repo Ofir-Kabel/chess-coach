@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .. import __version__, chesscom, db, engine, explain, explore, pgn, profile, review
+from .. import __version__, chesscom, db, engine, explain, explore, pgn, profile, review, training
 from ..analyzer import Analyzer
 from ..config import settings
 from ..explore import Explorer
@@ -25,8 +25,9 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
-    if get_explorer.cache_info().currsize:  # only if exploration was used
-        get_explorer().close()
+    for cached in (get_explorer, get_trainer):  # close only the engines that were used
+        if cached.cache_info().currsize:
+            cached().close()
 
 
 app = FastAPI(title="chess-coach", version=__version__, lifespan=lifespan)
@@ -86,6 +87,22 @@ def get_explorer() -> Explorer:
 
 
 Ex = Annotated[Explorer, Depends(get_explorer)]
+
+
+@lru_cache
+def get_trainer() -> Explorer:
+    # deeper than explore mode: long mates and pawn breakthroughs need it
+    return Explorer(lambda: engine.open_engine(settings.stockfish_path, 2), 24, 3.0)
+
+
+Tr = Annotated[Explorer, Depends(get_trainer)]
+
+
+class TrainingMove(BaseModel):
+    id: str
+    fen: str
+    uci: str
+    done: int = 0  # correct moves the player has already made in this puzzle
 
 
 class ExploreMove(BaseModel):
@@ -192,6 +209,35 @@ def explore_move(body: ExploreMove, explorer: Ex) -> dict:
         return explorer.play(body.fen, body.uci, body.my_color, body.ply, body.prev_cls)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/training/puzzles")
+def training_puzzles() -> list[dict]:
+    return [training.public(p) for p in training.load(settings.puzzles_path).values()]
+
+
+@app.post("/api/training/move")
+def training_move(body: TrainingMove, trainer: Tr) -> dict:
+    puzzle = training.load(settings.puzzles_path).get(body.id)
+    if puzzle is None:
+        raise HTTPException(404, f"Puzzle {body.id} not found")
+    color = "white" if puzzle["fen"].split()[1] == "w" else "black"
+    try:
+        result = trainer.play(body.fen, body.uci, color, body.done + 1, None)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    remaining = puzzle["moves"] - body.done
+    verdict = training.judge(puzzle["goal"], result["move"], remaining)
+    solved = verdict != "wrong" and (remaining <= 1 or result["over"] == "checkmate")
+    answer = {**result, "verdict": verdict, "solved": solved, "reply": None}
+    if solved:
+        answer["idea"] = puzzle["idea"]
+    elif verdict != "wrong" and result["move"]["reply_pv"]:
+        uci = result["move"]["reply_pv"][0]
+        after = trainer.play(result["fen"], uci, color, body.done + 2, None)
+        answer["reply"] = {k: after[k] for k in ("fen", "dests", "check", "over")}
+        answer["reply"] |= {"uci": uci, "san": after["move"]["san"]}
+    return answer
 
 
 @app.get("/api/profile")

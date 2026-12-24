@@ -283,3 +283,9 @@ cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, trans
   .sidebar span { display: none; }
   .board-size { width: calc(100vw - 110px); }
 }
+
+/* training */
+.ladder { margin-bottom: 16px; padding: 12px 16px; }
+.ladder .btn { margin: 0 0 8px 8px; }
+.training .t-card { margin: 8px; display: block; }
+.training ul { margin: 6px 0; padding-left: 18px; text-align: left; }
