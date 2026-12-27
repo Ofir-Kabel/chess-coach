@@ -7,13 +7,28 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
+import chess
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .. import __version__, chesscom, db, engine, explain, explore, pgn, profile, review, training
+from .. import (
+    __version__,
+    chesscom,
+    courses,
+    db,
+    engine,
+    explain,
+    explain_he,
+    explore,
+    pgn,
+    profile,
+    review,
+    training,
+    training_play,
+)
 from ..analyzer import Analyzer
 from ..config import settings
 from ..explore import Explorer
@@ -107,6 +122,12 @@ class TrainingMove(BaseModel):
     fen: str
     uci: str
     done: int = 0  # correct moves the player has already made in this puzzle
+
+
+class TrainingAttempt(BaseModel):
+    id: str
+    course: str
+    clean: bool  # solved with no wrong move, and without opening the solution
 
 
 class ExploreMove(BaseModel):
@@ -215,33 +236,75 @@ def explore_move(body: ExploreMove, explorer: Ex) -> dict:
         raise HTTPException(400, str(exc)) from exc
 
 
-@app.get("/api/training/puzzles")
-def training_puzzles() -> list[dict]:
-    return [training.public(p) for p in training.load(settings.puzzles_path).values()]
+def get_puzzle(pid: str) -> dict:
+    puzzle = training.load(settings.puzzles_path).get(pid)
+    if puzzle is None:
+        raise HTTPException(404, f"Puzzle {pid} not found")
+    return puzzle
+
+
+def training_page(puzzle: dict, course: str) -> dict:
+    """A puzzle with the lesson that goes with it, ready for the page."""
+    own = course if course in courses.BY_ID else puzzle["courses"][0]
+    lesson = courses.BY_ID[own]
+    return {
+        **training.public(puzzle),
+        "course": course,
+        "lesson": {"title": lesson.title, "idea": lesson.idea, "mistake": lesson.mistake},
+        "dests": explore.legal_dests(puzzle["fen"]),
+        "check": chess.Board(puzzle["fen"]).is_check(),
+    }
+
+
+@app.get("/api/training")
+def training_home(conn: Conn) -> dict:
+    tags = [w["tag"] for w in profile.build(conn)["weaknesses"]]
+    return training.overview(conn, settings.puzzles_path, tags, int(time.time()))
+
+
+@app.get("/api/training/next")
+def training_next(
+    conn: Conn, course: str, offset: int = 0, piece: str | None = None, after: str | None = None
+) -> dict:
+    try:
+        puzzle = training.next_puzzle(
+            conn, settings.puzzles_path, course, int(time.time()), offset, piece, after
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    page = training_page(puzzle, course) if puzzle else None
+    return {"puzzle": page, "rating": training.current_rating(conn)}
+
+
+@app.get("/api/training/puzzles/{pid}/hints")
+def training_hints(pid: str, course: str, done: int = 0) -> list[str]:
+    puzzle = get_puzzle(pid)
+    if not 0 <= done < puzzle["moves"]:
+        raise HTTPException(400, f"Puzzle {pid} has no step {done}")
+    own = course if course in courses.BY_ID else puzzle["courses"][0]
+    return explain_he.hints(puzzle, courses.BY_ID[own].look, done)
+
+
+@app.get("/api/training/puzzles/{pid}/solution")
+def training_solution(pid: str) -> list[dict]:
+    return explain_he.solution_steps(get_puzzle(pid))
+
+
+@app.post("/api/training/attempt")
+def training_attempt(body: TrainingAttempt, conn: Conn) -> dict:
+    puzzle = get_puzzle(body.id)
+    return training.record(conn, puzzle, body.course, body.clean, int(time.time()))
 
 
 @app.post("/api/training/move")
 def training_move(body: TrainingMove, trainer: Tr) -> dict:
-    puzzle = training.load(settings.puzzles_path).get(body.id)
-    if puzzle is None:
-        raise HTTPException(404, f"Puzzle {body.id} not found")
-    color = "white" if puzzle["fen"].split()[1] == "w" else "black"
+    puzzle = get_puzzle(body.id)
+    if not 0 <= body.done < puzzle["moves"]:
+        raise HTTPException(400, f"Puzzle {body.id} has no step {body.done}")
     try:
-        result = trainer.play(body.fen, body.uci, color, body.done + 1, None)
+        return training_play.play(puzzle, body.fen, body.uci, body.done, trainer)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    remaining = puzzle["moves"] - body.done
-    verdict = training.judge(puzzle["goal"], result["move"], remaining)
-    solved = verdict != "wrong" and (remaining <= 1 or result["over"] == "checkmate")
-    answer = {**result, "verdict": verdict, "solved": solved, "reply": None}
-    if solved:
-        answer["idea"] = puzzle["idea"]
-    elif verdict != "wrong" and result["move"]["reply_pv"]:
-        uci = result["move"]["reply_pv"][0]
-        after = trainer.play(result["fen"], uci, color, body.done + 2, None)
-        answer["reply"] = {k: after[k] for k in ("fen", "dests", "check", "over")}
-        answer["reply"] |= {"uci": uci, "san": after["move"]["san"]}
-    return answer
 
 
 @app.get("/api/profile")

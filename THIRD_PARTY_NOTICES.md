@@ -6,8 +6,12 @@
 |---|---|---|---|
 | [chessground](https://github.com/lichess-org/chessground) 9.2.1 | `src/chess_coach/static/vendor/chessground.min.js`, `chessground.base.css` | Lichess contributors | GPL-3.0-or-later |
 | "cburnett" chess piece set (embedded in `chessground.cburnett.css`) | `src/chess_coach/static/vendor/chessground.cburnett.css` | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPLv2+ (as listed in [lichess-org/lila COPYING.md](https://github.com/lichess-org/lila/blob/master/COPYING.md)) |
+| [Lichess puzzle database](https://database.lichess.org/#puzzles) (selection) | `src/chess_coach/library.json` | Lichess | CC0 1.0 |
 
-These files are unmodified copies from the npm package `chessground@9.2.1` and keep their own licenses.
+The puzzles come from the sample in [jupiutrera/open-chess](https://github.com/jupiutrera/open-chess)
+(commit `6a5b0d7`) and were re-checked with Stockfish.
+
+The chessground files are unmodified copies from the npm package `chessground@9.2.1` and keep their own licenses.
 
 ## Used at runtime, not included
 

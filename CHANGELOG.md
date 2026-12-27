@@ -8,10 +8,18 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Training page: puzzle ladders (pawn endgames, mate in 1 to 5 from the same mating line) with a
-  verdict, reasons and the engine's reply for every move, in Hebrew headings.
-- `python -m chess_coach.import_puzzles` imports themed puzzles from the CC0 Lichess puzzle database.
-  New setting `PUZZLES_PATH`.
+- Training: 5,412 puzzles in 26 Hebrew courses (endgames, mates, tactics). Puzzles are chosen near a
+  training rating that starts from the latest chess.com rating, failed ones come back after 1, 3 and
+  7 days, and difficulty and starting piece can be filtered.
+- Every training move is explained in Hebrew: what it does, where it leads, why the runner-up is worse,
+  and how the opponent punishes a mistake (shown on the board). Solutions can be stepped through.
+- Mate ladder: the same forced mate, starting one move earlier at each step.
+- `python -m chess_coach.import_puzzles` builds an engine-checked library from the CC0 Lichess puzzle
+  database. New setting `PUZZLES_PATH`.
+
+### Fixed
+
+- Shutting down no longer logs an error when Stockfish has already exited.
 
 ### Fixed
 

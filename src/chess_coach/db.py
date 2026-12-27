@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS archives (
     url TEXT PRIMARY KEY,
     fetched_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS training_attempts (
+    id INTEGER PRIMARY KEY,
+    puzzle_id TEXT NOT NULL,
+    course TEXT NOT NULL,
+    clean INTEGER NOT NULL,
+    rating INTEGER NOT NULL,
+    ts INTEGER NOT NULL
+);
 """
 
 GAME_COLUMNS = (
@@ -128,3 +136,31 @@ def unanalyzed_uuids(conn: sqlite3.Connection, limit: int) -> list[str]:
 def get_game(conn: sqlite3.Connection, uuid: str) -> dict | None:
     row = conn.execute("SELECT * FROM games WHERE uuid = ?", (uuid,)).fetchone()
     return dict(row) if row else None
+
+
+def latest_rating(conn: sqlite3.Connection) -> int | None:
+    row = conn.execute(
+        "SELECT my_rating FROM games WHERE my_rating IS NOT NULL ORDER BY end_time DESC LIMIT 1"
+    ).fetchone()
+    return row["my_rating"] if row else None
+
+
+def add_training_attempt(
+    conn: sqlite3.Connection, puzzle_id: str, course: str, clean: bool, rating: int, now: int
+) -> None:
+    conn.execute(
+        "INSERT INTO training_attempts (puzzle_id, course, clean, rating, ts) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (puzzle_id, course, int(clean), rating, now),
+    )
+    conn.commit()
+
+
+def training_attempts(conn: sqlite3.Connection) -> list[dict]:
+    """Every finished training puzzle, oldest first."""
+    return [dict(r) for r in conn.execute("SELECT * FROM training_attempts ORDER BY id")]
+
+
+def last_training_rating(conn: sqlite3.Connection) -> int | None:
+    row = conn.execute("SELECT rating FROM training_attempts ORDER BY id DESC LIMIT 1").fetchone()
+    return row["rating"] if row else None
