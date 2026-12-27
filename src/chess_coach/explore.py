@@ -1,5 +1,6 @@
 """Try-a-different-move mode: legal moves and on-demand engine feedback for any position."""
 
+import contextlib
 import threading
 from collections.abc import Callable
 
@@ -47,7 +48,9 @@ class Explorer:
     def close(self) -> None:
         with self.lock:
             if self.eng is not None:
-                self.eng.quit()
+                # the process may already be gone, which is what we want here
+                with contextlib.suppress(chess.engine.EngineError):
+                    self.eng.quit()
                 self.eng = None
 
     def _analyse(self, fen: str) -> dict:
