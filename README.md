@@ -66,8 +66,8 @@ window, and stops everything again shortly after you close that window.
 - **Explore mode:** drag pieces to try your own move from any position; the engine rates it and shows where
   it leads.
 - **Training:** 5,412 engine-checked puzzles in 26 courses (endgames, mates, tactics), explained move by
-  move in Hebrew. The app picks puzzles near your level and repeats the ones you failed. For a larger
-  library, download `lichess_db_puzzle.csv.zst` from
+  move in Hebrew. A wrong move is played out on the board until you see what it cost. The app picks
+  puzzles near your level and repeats the ones you failed. For a larger library, download `lichess_db_puzzle.csv.zst` from
   [database.lichess.org](https://database.lichess.org/#puzzles) and run
   `python -m chess_coach.import_puzzles lichess_db_puzzle.csv.zst --scale 3`.
 - **Profile:** accuracy and rating trends, accuracy by game phase, your recurring weaknesses ranked by how much
