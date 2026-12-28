@@ -26,6 +26,7 @@ from .. import (
     pgn,
     profile,
     review,
+    simulate,
     training,
     training_play,
 )
@@ -305,6 +306,16 @@ def training_move(body: TrainingMove, trainer: Tr) -> dict:
         return training_play.play(puzzle, body.fen, body.uci, body.done, trainer)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/training/simulate")
+def training_simulate(body: TrainingMove, trainer: Tr) -> dict:
+    """What happens after a wrong move when both sides then play their best."""
+    get_puzzle(body.id)
+    board = explore.parse_board(body.fen)
+    if body.uci not in {m.uci() for m in board.legal_moves}:
+        raise HTTPException(400, f"{body.uci} is not legal in this position")
+    return simulate.run(body.fen, body.uci, trainer)
 
 
 @app.get("/api/profile")

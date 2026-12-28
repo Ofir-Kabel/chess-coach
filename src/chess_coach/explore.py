@@ -72,6 +72,10 @@ class Explorer:
             self.cache[fen] = result
             return result
 
+    def best(self, fen: str) -> dict:
+        """The engine's first line from a position that is not over: {"score", "pv"}."""
+        return self._analyse(fen)["lines"][0]
+
     def play(self, fen: str, uci: str, my_color: str, ply: int, prev_cls: str | None) -> dict:
         board = parse_board(fen)
         try:

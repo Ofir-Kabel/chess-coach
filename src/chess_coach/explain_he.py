@@ -185,7 +185,7 @@ def pawn_text(after: chess.Board, move: chess.Move) -> str | None:
     return f"מקדם רגלי חופשי (Passed Pawn): נשארו לו {left} מסעים להכתרה."
 
 
-def king_text(board: chess.Board, after: chess.Board, move: chess.Move) -> str | None:
+def king_text(board: chess.Board, after: chess.Board, mine: bool) -> str | None:
     us = board.turn
     ours, theirs = after.king(us), after.king(not us)
     if ours is None or theirs is None:
@@ -194,7 +194,8 @@ def king_text(board: chess.Board, after: chess.Board, move: chess.Move) -> str |
     df = abs(chess.square_file(ours) - chess.square_file(theirs))
     dr = abs(chess.square_rank(ours) - chess.square_rank(theirs))
     if only_pawns and (df, dr) in ((0, 2), (2, 0)):
-        return "תופס אופוזיציה (Opposition): המלכים זה מול זה והיריב בתור, אז הוא חייב לפנות דרך."
+        who = "והיריב בתור, אז הוא חייב" if mine else "ואתה בתור, אז אתה חייב"
+        return f"תופס אופוזיציה (Opposition): המלכים זה מול זה {who} לפנות דרך."
     return None
 
 
@@ -232,8 +233,8 @@ def threat_text(after: chess.Board) -> str | None:
 # ---------- whole moves ----------
 
 
-def move_facts(board: chess.Board, move: chess.Move) -> list[str]:
-    """What the move does, most important first."""
+def move_facts(board: chess.Board, move: chess.Move, mine: bool = True) -> list[str]:
+    """What the move does, most important first. `mine` is False for the opponent's moves."""
     after = after_move(board, move)
     if after.is_checkmate():
         return [mate_text(after)]
@@ -248,7 +249,7 @@ def move_facts(board: chess.Board, move: chess.Move) -> list[str]:
         else:
             n = after.legal_moves.count()
             answers = "רק תשובה חוקית אחת" if n == 1 else f"{n} תשובות חוקיות"
-            facts.append(f"שח, וליריב יש {answers}.")
+            facts.append(f"שח, {'וליריב' if mine else 'ולך'} יש {answers}.")
     if board.is_capture(move):
         facts.append(capture_text(board, move))
     targets = fork_targets(after, move.to_square)
@@ -260,7 +261,7 @@ def move_facts(board: chess.Board, move: chess.Move) -> list[str]:
         skewer(after, move.to_square),
         new_pin(board, after, move),
         threat_text(after),
-        king_text(board, after, move) if kind == chess.KING else None,
+        king_text(board, after, mine) if kind == chess.KING else None,
         pawn_text(after, move) if kind == chess.PAWN and not move.promotion else None,
     ):
         if found:
@@ -277,7 +278,7 @@ def move_facts(board: chess.Board, move: chess.Move) -> list[str]:
         facts.append(f"מוציא את ה{NAMES[kind]} ממשבצת מותקפת למקום בטוח.")
     taken = taken_squares(board, after)
     if taken:
-        facts.append("לוקח מהמלך היריב: " + ltr(", ".join(taken)) + ".")
+        facts.append(f"לוקח מהמלך {'היריב' if mine else 'שלך'}: " + ltr(", ".join(taken)) + ".")
     if not facts:
         facts.append(f"מעביר את ה{NAMES[kind]} ל-{ltr(chess.square_name(move.to_square))}.")
     return facts[:MAX_FACTS]

@@ -18,6 +18,7 @@ const PIECES = [
 ];
 const PREFS_KEY = "training-prefs";
 const REPLY_DELAY = 600;
+const SIM_DELAY = 1700; // long enough to read the line that goes with each move
 
 let cg = null;
 let s = null; // state of the puzzle on the board
@@ -334,33 +335,118 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function wrong(res) {
   const mine = s;
+  const { puzzle, done } = s;
+  const back = { fen: s.fen, last: s.last, check: s.check };
   s.clean = false;
   s.mode = "wrong";
-  const back = { fen: s.fen, last: s.last, check: s.check };
-  const reply = res.reply;
   say(`<b>✗ ${san(res.san)} לא מספיק טוב</b>${paragraphs(res.text)}`, "bad");
+  Object.assign(s, { fen: res.fen, last: squares(res.uci), check: res.check });
+  show([arrow(res.uci, "yellow")]);
+  const sim = {
+    back,
+    first: { uci: res.uci, san: res.san, fen: res.fen, check: res.check, text: ["זה המהלך ששיחקת."] },
+    steps: [],
+    at: 0,
+    running: true,
+    card: res.reply ? say("מחשב מה היריב יעשה עכשיו…", "sim") : null,
+  };
+  s.sim = sim;
+  simFoot();
+  const [data] = await Promise.all([
+    res.reply
+      ? api("/simulate", { id: puzzle.id, fen: back.fen, uci: res.uci, done })
+      : { steps: [], outcome: null },
+    record(false),
+  ]);
+  if (s !== mine || s.sim !== sim || !data.steps.length) return;
+  sim.steps = [sim.first, ...data.steps];
+  sim.outcome = data.outcome;
+  // a person who asked for less motion steps through it instead
+  sim.running = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  showSim(0);
+  if (sim.running) await runSim();
+}
+
+// ---------- the mistake, played out on the board ----------
+
+const simOn = (sim) => s?.sim === sim && s.mode === "wrong";
+
+function retry() {
+  const { sim } = s;
+  sim.card?.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  Object.assign(s, { fen: sim.back.fen, last: sim.back.last, check: sim.back.check });
+  s.sim = null;
+  s.mode = "play";
+  playFoot();
+  show();
+}
+
+function simFoot() {
+  const { sim } = s;
+  const last = sim.steps.length - 1;
+  const step = (n) => () => {
+    sim.running = false;
+    showSim(sim.at + n);
+  };
+  const controls = [
+    ["הקודם", step(-1), false, sim.at === 0],
+    [sim.running ? "עצור" : sim.at === last ? "הרץ שוב" : "המשך", toggleSim],
+    ["הבא", step(1), false, sim.at === last],
+  ];
   foot([
-    [
-      "נסה שוב",
-      () => {
-        Object.assign(s, back, { mode: "play" });
-        playFoot();
-        show();
-      },
-      true,
-    ],
+    ["נסה שוב", retry, true],
+    ...(sim.steps.length ? controls : []),
     ["הצג פתרון", giveUp],
   ]);
-  Object.assign(s, { fen: res.fen, last: squares(res.uci), check: res.check });
-  show();
-  const id = s.puzzle.id;
-  await record(false);
-  if (!reply) return;
-  await pause(REPLY_DELAY);
-  // still looking at the same mistake? then show the answer that punishes it
-  if (s !== mine || s.puzzle.id !== id || s.mode !== "wrong") return;
-  Object.assign(s, { fen: reply.fen, last: squares(reply.uci), check: reply.check });
-  show([arrow(reply.uci, "red")]);
+}
+
+function toggleSim() {
+  const { sim } = s;
+  sim.running = !sim.running;
+  if (!sim.running) return simFoot();
+  if (sim.at === sim.steps.length - 1) showSim(0);
+  else simFoot();
+  return runSim();
+}
+
+async function runSim() {
+  const { sim } = s;
+  const run = (sim.run = {}); // pausing and continuing quickly must not leave two runs going
+  while (simOn(sim) && sim.running && sim.run === run) {
+    await pause(SIM_DELAY);
+    if (!simOn(sim) || !sim.running || sim.run !== run) return;
+    if (sim.at + 1 === sim.steps.length - 1) sim.running = false;
+    showSim(sim.at + 1);
+  }
+}
+
+function showSim(at) {
+  const { sim } = s;
+  const { steps } = sim;
+  const step = steps[at];
+  const end = at === steps.length - 1;
+  sim.at = at;
+  Object.assign(s, { fen: step.fen, last: squares(step.uci), check: step.check });
+  const shapes = [arrow(step.uci, at === 0 ? "yellow" : step.mine ? "blue" : "red")];
+  if (step.lost) shapes.push({ orig: step.uci.slice(2, 4), brush: "red" }); // where a piece was lost
+  show(shapes);
+  const who = at === 0 ? "המהלך שלך" : step.mine ? "אתה" : "היריב";
+  sim.card.innerHTML = `<b>מה קורה אחרי הטעות</b>
+    <div class="sim-line" dir="ltr">${steps
+      .map((x, i) => {
+        const side = i === 0 || x.mine ? "me" : "them";
+        return `<button class="${side}${i === at ? " on" : ""}" data-i="${i}">${esc(x.san)}</button>`;
+      })
+      .join("")}</div>
+    <p><b>${who}: ${san(step.san)}</b></p>${paragraphs(step.text)}
+    ${end ? `<p class="sim-end">${esc(sim.outcome.text)}</p>` : ""}`;
+  sim.card.querySelectorAll("button").forEach((b) =>
+    b.addEventListener("click", () => {
+      sim.running = false;
+      showSim(Number(b.dataset.i));
+    }),
+  );
+  simFoot();
 }
 
 // ---------- the solution, one move at a time ----------
@@ -368,6 +454,7 @@ async function wrong(res) {
 async function giveUp() {
   const mine = s;
   s.clean = false;
+  s.sim = null; // stops a running simulation
   await record(false);
   if (s === mine) await openSolution(0);
 }

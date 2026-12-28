@@ -13,6 +13,8 @@ Versioning: [Semantic Versioning](https://semver.org/).
   7 days, and difficulty and starting piece can be filtered.
 - Every training move is explained in Hebrew: what it does, where it leads, why the runner-up is worse,
   and how the opponent punishes a mistake (shown on the board). Solutions can be stepped through.
+- Mistake simulation: after a wrong move the board plays the best moves for both sides until the cost is
+  clear (mate, a lost piece, or a win that slipped away), with pause, step and replay.
 - Mate ladder: the same forced mate, starting one move earlier at each step.
 - `python -m chess_coach.import_puzzles` builds an engine-checked library from the CC0 Lichess puzzle
   database. New setting `PUZZLES_PATH`.
